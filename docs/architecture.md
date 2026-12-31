@@ -1,0 +1,40 @@
+# Storage and compatibility
+
+## Scope
+
+The CLI takes an explicit data directory. File discovery scans the calendar tree below `sessions/` for lowercase, canonical rollout filenames with a logical UUID and an optional segment UUID suffix. Only filenames and sizes are needed for listing. Duplicate segment keys, identical compressed and uncompressed keys, ambiguous parentage, broken links and inconsistent identities stop processing. Archived stores and cross-thread forks are unsupported.
+
+Read-only diagnosis uses the segment headers and rollout records. It can work without SQLite when the records are understood. It does not certify compatibility. Writes require Windows, a local private filesystem with ordinary files, known version markers and a verified index layout. Linux and macOS writes are disabled. Support for those platforms' read-only behavior is unverified.
+
+| Write prerequisite | Checked shape |
+| --- | --- |
+| Storage | Active `paginated` thread with a matching registered rollout and client marker `0.180.0-alpha.5` or `0.180.0-alpha.5.1` |
+| Rollouts | UTF-8 JSONL, LF-terminated records, or complete Zstandard frames, including concatenated frames |
+| Top-level records | `session_meta`, `response_item`, `event_msg`, `turn_context`, `compacted`, `world_state`, `token_usage_record` |
+| State | `state_5.sqlite`, with the target in `threads` |
+| Projection | `thread_history_1.sqlite`, with matching turn, item and projection-state rows |
+| Additional snapshots | `turn_metadata_1.sqlite` and `session_index.jsonl` when present, plus recognized SQLite sidecars |
+
+Support is structural. A new outer record, unrecognized database version, incomplete snapshot metadata or unexpected trigger requires review. The one accepted trigger deletes realtime rows after projection deletion. The utility performs no such deletion. The state and optional databases receive no SQL updates.
+
+## Reading and transformation
+
+1. `discovery` groups files and checks paths. The first segment uses the thread UUID. A child uses the filename suffix as its projection key, even if the header repeats the logical ID in both ID fields. Both supported client markers may occur within one chain.
+2. `segments` follows `history_base.thread_id`. The global exclusive ordinal minus the parent start gives a parent-local record count. Its offset must equal the referenced byte end in the **decoded parent**. A child's first row occupies its own ordinal. A superseded parent tail remains part of the physical file and its index.
+3. `diagnose` replays response items over linked prefixes only. Each linked compaction replaces the estimate with its replacement history. The separate stored count includes every copy. World-state, usage and untouched rows pass through byte for byte. Changed JSON records may be serialized more compactly.
+4. `media` accepts structured `input_image` and `input_audio` data URLs in recognized outputs. It preserves normal text and adds a marker if a tool output would be empty. Aligned nonempty transcripts in snapshot metadata become input text at the corresponding audio position. Unsupported legacy image arrays, attachment-only user messages and ambiguous transcript alignment can block the selected policy. The tool does not search arbitrary strings for media.
+5. `indexes` checks the local byte positions against global ordinals, event identities and message text. It accepts item keys of either `(thread_id, turn_id, item_id)` or `(thread_id, item_id)`. Item updates always include all three identifiers. Only verified target item JSON, turn byte endpoints and projection byte positions may change.
+
+## Consistency model
+
+Read-only work uses private temporary directories beside the store for diagnosis and beside the vault for plans. The parent must be writable. Large records and compaction snapshots are decoded one JSON line at a time. Peak memory depends on the largest line and the number of indexed records. Keep space for decoded data, copied databases, rewritten output, same-directory staging, backups and recovery. Free-space checks provide a reserve, not a guarantee.
+
+`vault` snapshots target files, shared databases and present WAL, SHM and rollback journals. SQLite is opened on disposable clones for rehearsal. WAL is checkpointed on the clone, which recreates SHM. An invalid or stale sidecar can cause refusal. Plans bind the selected action, policy or depth, directory, ledger state, source identities and hashes, resulting segment hashes and exact index patches. Confirmation protects against accidental reuse. Hashes provide consistency checks and do not authenticate an untrusted vault.
+
+`maintenance` serializes writers with a Windows mutex and checks process names before and during publication. The client must remain offline. The tool rechecks the source snapshot, verifies the persistent backup, records a pending operation and stages files on the destination volume. It applies targeted SQL inside an immediate transaction and replaces files individually with write-through semantics. It rereads the rollouts and SQLite projection before clearing the pending record. SQLite and multiple rollout files cannot share one atomic commit. The pending journal is essential to [recovery](recovery.md).
+
+`rollback` reverses saved prefixes on scratch copies, in newest-first order. It checks the exact decoded prefix, retains new lines, repairs later child offsets and regenerates one patch against the current index. Recompression is supported when the original decoded prefix survives. A matching original compressed file can be reused verbatim. SQLite pages, timestamps and sidecar layouts may differ after rollback, even when the logical rows match.
+
+## Limits
+
+Use trusted, private local directories without background synchronization. Hard links, junctions, redirected parents and other reparse points are rejected on protected paths. The design assumes a cooperative offline environment. A renamed client, an independent writer starting between checks, filesystem failure or deliberate tampering may defeat safeguards. No automatic pruning, whole-database restore, login, remote sync, secure erasure or format migration is provided.
