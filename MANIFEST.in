@@ -1,3 +1,8 @@
-include README_EN.md
-recursive-include docs *.md
-recursive-include tests *.py
+# Reset automatic discovery, including test*.py and nested namespace packages.
+global-exclude *
+include LICENSE MANIFEST.in pyproject.toml README.md README_EN.md
+include src/codex_session_rescue/*.py
+
+# List public documents and test helpers explicitly. Local exports can also be .md or .py.
+include docs/architecture.md docs/recovery.md docs/zh-CN.md
+include tests/demo.py tests/interrupt.py tests/test_rescue.py tests/test_packaging.py
