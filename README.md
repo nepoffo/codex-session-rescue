@@ -1,6 +1,13 @@
 # ThreadBuoy
 
+[![稳定版 v0.1.0](https://img.shields.io/badge/Stable-v0.1.0-green)](https://github.com/nepoffo/threadbuoy/releases/tag/v0.1.0)
+[![预发布版 v0.2.0-beta.1](https://img.shields.io/badge/Pre--release-v0.2.0--beta.1-orange)](https://github.com/nepoffo/threadbuoy/releases/tag/v0.2.0-beta.1)
+[![MIT 许可证](https://img.shields.io/badge/License-MIT-blue)](LICENSE)
+[![Windows x64 安装说明](https://img.shields.io/badge/Platform-Windows%20x64-0078D4)](docs/windows.md)
+
 **简体中文** | [English](README_EN.md)
+
+**[下载 Beta 安装包](https://github.com/nepoffo/threadbuoy/releases/download/v0.2.0-beta.1/SessionRescueSetup.exe)**（Windows x64，未签名） · [SHA-256 校验清单](https://github.com/nepoffo/threadbuoy/releases/download/v0.2.0-beta.1/SHA256SUMS.txt)
 
 **清理不再需要的媒体，保留不想失去的对话。**
 
