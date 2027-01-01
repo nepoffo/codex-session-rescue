@@ -15,6 +15,12 @@ Read-only diagnosis uses the segment headers and rollout records. It can work wi
 | Projection | `thread_history_1.sqlite`, with matching turn, item and projection-state rows |
 | Additional snapshots | `turn_metadata_1.sqlite` and `session_index.jsonl` when present, plus recognized SQLite sidecars |
 
+## Read-only preview compatibility
+
+The plugin decodes the same linked prefixes for diagnosis and preview. A preview requires a recognizable paginated 0.x release or alpha header, segment identity and understood record types. A marker outside the write allowlist blocks writes. Both readers recognize `inter_agent_communication_metadata` only with a single boolean `trigger_turn`. This record survives byte for byte. Unknown fields in it block estimates and writes.
+
+For a single-file subagent history, the child ID must match its filename. The session ID, parent thread ID and fork source must agree on a distinct UUID. The following record must be the matching parent header with no further links. The declared start ordinal must identify the child settings event. The reader counts the copied prefix in the child's file and never follows a reference to another file. Extra headers, mismatches, missing boundaries and unverified forks cannot be previewed.
+
 ## Write constraints
 
 Every header, including a copied parent header, and the state row must match a supported marker. The state may still point at a logical `.jsonl` when only its exact compressed sibling exists. Duplicate variants or another thread registered to either path stop the operation. Old `Extension` events for `image_gen.generation` and `web.search` must match the entire indexed `imageGeneration` or `webSearch` object after replacing the discriminator. Extension content stays untouched.

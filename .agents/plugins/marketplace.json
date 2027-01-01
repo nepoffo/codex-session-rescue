@@ -1,0 +1,20 @@
+{
+  "name": "session-rescue-local",
+  "interface": {
+    "displayName": "Session Rescue Local"
+  },
+  "plugins": [
+    {
+      "name": "codex-session-rescue",
+      "source": {
+        "source": "local",
+        "path": "./plugins/codex-session-rescue"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}

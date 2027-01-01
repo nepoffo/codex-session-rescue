@@ -28,7 +28,20 @@ PUBLIC = {
     "tests/interrupt.py",
     "tests/test_rescue.py",
     "tests/test_packaging.py",
+    "tests/test_plugin.py",
     "tests/test_legacy.py",
+    "docs/plugin.md",
+    "docs/plugin.zh-CN.md",
+    ".agents/plugins/marketplace.json",
+    "plugins/codex-session-rescue/.codex-plugin/plugin.json",
+    "plugins/codex-session-rescue/.mcp.json",
+    "plugins/codex-session-rescue/assets/icon.png",
+    "plugins/codex-session-rescue/assets/logo.png",
+    "plugins/codex-session-rescue/skills/session-rescue/SKILL.md",
+    "src/codex_session_rescue/inspection.py",
+    "src/codex_session_rescue/local_id.py",
+    "src/codex_session_rescue/mcp.py",
+    "src/codex_session_rescue/titles.py",
 }
 PRIVATE = {
     ".codex/auth.json",
@@ -52,6 +65,7 @@ PRIVATE = {
     "dist-copy.whl",
     "docs/private-exports/diagnose.md",
     "tests/private-exports/example.py",
+    "plugins/codex-session-rescue/private-exports/notes.md",
     "tests/private-exports/test_example.py",
     "src/codex_session_rescue/private-exports/example.py",
 }
