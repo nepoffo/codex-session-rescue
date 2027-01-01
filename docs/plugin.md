@@ -6,6 +6,10 @@ Use a new chat to inspect a session that has become difficult to open. The plugi
 
 **Titles are on by default.** The host and model receive shortened titles for the current page, row numbers, internal aliases and aggregate statistics. Titles may include opening message text or personal information. The assistant uses stable aliases across turns and shows titles and numbers in the chat table. The host may send these results to a remote model. The server never reconstructs a title from a conversation or sends full session IDs, environment values, attachments or confirmation codes. Use the standalone CLI to keep all results local.
 
+## Windows x64 setup
+
+Follow [Windows setup](windows.md#windows-x64-setup) to check the source and checksum. Close Codex, run `SessionRescueSetup.exe`, confirm the data directory and choose **Install / Update**. Restart Codex and skip to [choosing a session](#choose-by-number-in-chat).
+
 ## 1. Install from the current source
 
 Use a trusted checkout or extracted source distribution that includes `.agents/plugins/marketplace.json` and `plugins/codex-session-rescue/`. The plugin manifest and MCP server use `0.2.0-beta.1`. The Python package and CLI use `0.2.0b1`. The wheel provides all three console commands. Local plugin registration also requires the marketplace files from the source distribution.

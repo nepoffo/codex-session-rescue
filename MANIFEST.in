@@ -5,7 +5,13 @@ include src/codex_session_rescue/*.py
 
 # List public documents and test helpers explicitly. Local exports can also be .md or .py.
 include docs/architecture.md docs/recovery.md docs/zh-CN.md
+include CHANGELOG.md docs/privacy.md
+include docs/assets/replay-zh.svg docs/assets/replay-en.svg
+include docs/assets/windows-zh.png docs/assets/windows-en.png
 include tests/demo.py tests/interrupt.py tests/test_rescue.py tests/test_packaging.py
+include tests/test_installer.py installer/windows/build.py installer/windows/install_windows.py
+include installer/windows/Setup.cs installer/windows/Launcher.cs docs/windows.md
+include installer/windows/ZSTD-LICENSE.txt
 include docs/plugin.md docs/plugin.zh-CN.md tests/test_plugin.py tests/test_legacy.py
 include .agents/plugins/marketplace.json
 include plugins/codex-session-rescue/.codex-plugin/plugin.json

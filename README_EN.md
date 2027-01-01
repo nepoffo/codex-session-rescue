@@ -2,11 +2,21 @@
 
 [简体中文](README.md) | **English**
 
-An offline command-line tool for inspecting long local Codex sessions and removing selected inline media in reversible batches. It compares disk usage with an estimate of the replayed conversation, rehearses the selected change on copies and checks the corresponding SQLite positions.
+When a long conversation becomes hard to open, use the **Codex plugin** in a fresh chat to find large sessions and compare two cleanup options. The **offline CLI** rehearses changes on copies and checks SQLite indexes before a confirmed write. It preserves the session ID, text and message order, and supports rollback by batch.
 
-**Start with the synthetic demo.** This is an independent maintenance utility for a narrow, versioned storage format. A write can affect session playback and future model responses. Keep a separate offline backup. The tool requires explicit paths, has no client integration or network calls and never opens external attachments.
+[Windows setup](docs/windows.md#windows-x64-setup) · [Plugin guide](docs/plugin.md) · [Storage support](docs/architecture.md) · [Privacy](docs/privacy.md#privacy) · [Changelog](CHANGELOG.md)
 
-[Storage and compatibility](docs/architecture.md) · [Recovery](docs/recovery.md) · [中文使用指南](docs/zh-CN.md)
+## v0.2.0-beta.1 · Preview in a new chat
+
+1. Use Windows 10/11 x64, .NET Framework 4.8 and a Codex client with local plugin support. Under **Releases → v0.2.0-beta.1 → Assets** in this repository, select `SessionRescueSetup.exe` and `SHA256SUMS.txt`. The beta installer is unsigned. [Check the source and checksum](docs/windows.md#windows-x64-setup) before running it.
+2. Close Codex, run Setup, confirm the data directory containing `sessions` and choose **Install / Update**. Python and compression support are bundled.
+3. Restart Codex and ask in a new chat, “List my five largest sessions with titles hidden. Wait for me to choose a number.” Pick a session, then reply `1` to preview keeping user attachments, `2` to include them in the removal preview, `3` to compare both options or `0` to stop.
+
+**The plugin is read-only.** By default, the model receives statistics and short titles for the current page. Titles may include opening message text. You can [hide titles persistently](docs/plugin.md#hide-titles). Use the standalone CLI to keep all results local.
+
+![Estimated active items in a synthetic session drop from 39,224 bytes to 6,304 bytes with user attachments retained, or 760 bytes with them removed.](docs/assets/replay-en.svg)
+
+The chart uses the synthetic demo below. The default option keeps one user image. The estimates count compact JSON bytes in replayed items. Disk usage, token counts and latency depend on the session and client.
 
 ## Install from this source tree
 
@@ -39,6 +49,8 @@ Item and media byte totals use compact UTF-8 JSON. Counts with no occurrences ma
 
 ## Inspect one session
 
+The examples use a source checkout. If you used Setup, open a new terminal and replace the first two lines with `$Rescue = 'codex-session-rescue'` and `$Store = $env:CODEX_SESSION_RESCUE_HOME`, or [continue with the session you selected](docs/plugin.md#4-continue-offline-only-if-you-choose).
+
 Windows writes support the exact paginated client builds in the [compatibility table](docs/architecture.md), including mixed histories across supported 0.163, 0.173, 0.178 and 0.180 builds. Index, storage and backup validation still apply. Other platforms remain read-only.
 
 Use a short, private local path for the vault to avoid Windows path limits. Choose one dedicated vault per data directory and reuse it for all operations. Its parent must already exist and be writable. In this example replace the input directory with your chosen store and select a new or existing rescue vault.
@@ -58,7 +70,7 @@ Only `list --show-ids` prints full session IDs. Keep IDs, reports and codes priv
 
 ## Rehearse and confirm
 
-**Quit Codex, ChatGPT and related terminal or IDE clients first.** A process-name check cannot detect every possible writer. Leave clients closed until verification succeeds.
+This independent utility can affect playback and future responses. **Make a separate offline backup and quit Codex, ChatGPT and related terminal or IDE clients first.** A process-name check cannot detect every possible writer. Leave clients closed until verification succeeds.
 
 | Policy | Effect |
 | --- | --- |

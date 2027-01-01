@@ -2,9 +2,21 @@
 
 **简体中文** | [English](README_EN.md)
 
-Codex Session Rescue 是一个离线命令行工具，用于查看本地 Codex 长会话中图片和音频的占用，按需清理内嵌媒体，并保留原会话 ID、文字消息和顺序。它会先在副本上预演，核对历史记录和 SQLite 索引，再按你的确认写入。已完成的清理可以按批次回滚。
+旧对话太长，连打开都费劲？在新对话里用 **Codex 插件** 找出占用最大的会话，比较保留和移除用户附件的影响。需要清理时，用 **离线命令行工具** 在副本上预演，确认后再写入。清理保留原会话 ID、文字消息和顺序，支持按批次回滚。
 
-[中文使用指南](docs/zh-CN.md) · [存储结构与兼容性（英文）](docs/architecture.md) · [中断恢复（英文）](docs/recovery.md)
+[Windows 安装](docs/windows.md) · [插件用法](docs/plugin.zh-CN.md) · [离线 CLI](docs/zh-CN.md) · [隐私](docs/privacy.md) · [更新记录](CHANGELOG.md)
+
+## v0.2.0-beta.1 · 在新对话里预览
+
+1. 使用 Windows 10/11 x64、.NET Framework 4.8 和支持本地插件的 Codex。在本仓库 **Releases → v0.2.0-beta.1 → Assets** 中选择 `SessionRescueSetup.exe` 和 `SHA256SUMS.txt`。这个 Beta 安装包未签名，请先[核对来源和校验值](docs/windows.md)。
+2. 完全退出 Codex，运行安装程序，确认包含 `sessions` 的数据目录，点击「一键安装 / 更新」。安装包已内置 Python 和压缩依赖。
+3. 重启 Codex，新建对话，说「隐藏标题，列出占用最大的五条会话，等我选编号」。选好会话后，回复 `1` 预览保留用户附件，`2` 预览同时移除用户附件，`3` 比较两种方案，或 `0` 停止。
+
+**插件只读。** 默认情况下，当前页的短标题会随统计信息返回给模型，标题可能包含首条消息片段。可[设置持续隐藏标题](docs/plugin.zh-CN.md#隐藏标题)。如果统计也需要留在本机，请直接使用离线 CLI。
+
+![合成会话的活跃条目估算从 39,224 字节降至 6,304 字节。若同时移除用户附件，估算为 760 字节。](docs/assets/replay-zh.svg)
+
+上图来自下方演示的合成会话。默认策略保留了用户上传的一张图片。图中按重放条目的 JSON 字节数估算，实际磁盘占用、Token 用量和响应速度会因会话与客户端而异。
 
 ## 快速体验
 
@@ -37,7 +49,9 @@ python -m venv .venv
 
 ## 选择会话并诊断
 
-将 `$Store` 换成直接包含 `sessions` 的本地数据目录。为它指定一个独立、私密的 `$Vault` 备份目录，之后的清理与恢复共用此目录。两者不能互相包含，备份目录的父目录须已存在且可写。
+下方示例使用源码虚拟环境。通过安装程序安装的用户可在新终端中将前两行换成 `$Rescue = 'codex-session-rescue'` 和 `$Store = $env:CODEX_SESSION_RESCUE_HOME`，或[沿用插件选中的会话](docs/plugin.zh-CN.md#4-按需转到离线-cli)。
+
+将 `$Store` 换成直接包含 `sessions` 的本地数据目录。为它指定一个独立、私密的 `$Vault` 备份目录，之后的清理与恢复共用此目录。两者不能互相包含，备份目录的父目录须已存在且可写。建议使用短路径，避免超过 Windows 路径长度限制。
 
 ```powershell
 $Rescue = '.\.venv\Scripts\codex-session-rescue.exe'

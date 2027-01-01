@@ -146,6 +146,11 @@ class PluginTest(unittest.TestCase):
         base, _, beta = version.partition("b")
         product = f"{base}-beta.{beta}" if beta else base
         self.assertEqual(mcp.VERSION, product)
+        for source in ("Setup.cs", "Launcher.cs"):
+            with self.subTest(source=source):
+                code = (ROOT / "installer" / "windows" / source).read_text(encoding="utf-8")
+                self.assertIn(f'AssemblyInformationalVersion("{product}")', code)
+                self.assertIn(f'AssemblyFileVersion("{base}.{beta or "0"}")', code)
 
     def test_host_contract_and_previews(self) -> None:
         before = snapshot(self.home)
