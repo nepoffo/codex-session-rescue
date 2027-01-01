@@ -2,16 +2,17 @@
 
 from __future__ import annotations
 
+import re
 import sqlite3
 from collections import Counter
 from contextlib import closing
 from pathlib import Path
 from typing import Any
 
-from .discovery import HISTORY, STATE, VERSIONS
+from .discovery import HISTORY, ROLLOUT, STATE, VERSIONS, external_rollouts
 from .media import Counts, Policy, inline_image_refs, strip_view
-from .segments import Layout, item_digest, same_history, text_id
-from .storage import Refusal, copy_file, need, pack, parse, safe
+from .segments import Layout, external_header, item_digest, same_history, text_id
+from .storage import ID, Json, Refusal, copy_file, digest, need, pack, parse, safe
 
 type Changes = list[list[Any]]
 type Restore = dict[tuple[str, str, str], tuple[str, str]]
@@ -82,6 +83,142 @@ def _registered_paths(home: Path, layout: Layout) -> set[Path]:
     return {path, path.with_suffix(".jsonl.zst")}
 
 
+DEPENDENCY = "Another history depends on this session. Keep the parent and its forks unchanged."
+UNKNOWN = "Cannot verify external history dependencies. Keep all session files and backups."
+
+
+def _reference(value: object) -> str | None:
+    if value is None:
+        return None
+    if not isinstance(value, str) or not re.fullmatch(ID, value):
+        raise Refusal(UNKNOWN)
+    return value
+
+
+def _restores_boundary(header: Json, targets: dict[str, Layout]) -> bool:
+    """Recovery alone may put back the exact decoded boundary used by an ordinary fork."""
+    base = header.get("history_base")
+    if not isinstance(base, dict) or base.get("thread_id") not in targets:
+        return False
+    layout = targets[base["thread_id"]]
+    end = base.get("end_ordinal_exclusive")
+    offset = base.get("end_byte_offset")
+    fork_end = header.get("forked_from_ordinal_exclusive", end)
+    return (
+        set(base) == {"thread_id", "end_ordinal_exclusive", "end_byte_offset"}
+        and header.get("session_id") == header["id"]
+        and header.get("forked_from_id") in (next(iter(targets)), layout.key)
+        and header.get("history_mode") == "paginated"
+        and header.get("cli_version") in VERSIONS
+        and all(
+            header.get(k) is None
+            for k in ("parent_thread_id", "forked_from", "subagent_history_start_ordinal")
+        )
+        and type(end) is int
+        and type(fork_end) is int
+        and fork_end == end
+        and type(offset) is int
+        and 0 < end - layout.start < len(layout.offsets)
+        and layout.offsets[end - layout.start] == offset
+    )
+
+
+def dependency_digest(
+    home: Path,
+    layouts: list[Layout],
+    db: sqlite3.Connection | None = None,
+    *,
+    recover: bool = False,
+) -> str:
+    """Check all other heads against the cloned state, then pin them for publication."""
+    targets = {layout.key: layout for layout in layouts}
+    keys = set(targets)
+    selected = {layout.name for layout in layouts}
+    signatures = []
+    seen: dict[Path, str] = {}
+    verified: dict[str, str] = {}
+    for path in external_rollouts(home, selected):
+        head, signature, copied = external_header(path, keys)
+        signatures.append((path.relative_to(home).as_posix(), signature))
+        if db is None:  # Only comparing against the already verified digest.
+            continue
+        child = _reference(head["id"])
+        if child is None or child in keys:
+            raise Refusal(UNKNOWN)
+        match = ROLLOUT.fullmatch(path.name)
+        need(not match or (match[1] == child and match[2] not in keys), UNKNOWN)
+        logical = path.with_suffix("") if path.suffix.lower() == ".zst" else path
+        need(logical not in seen, UNKNOWN)
+        seen[logical] = child
+        base = head.get("history_base")
+        if base is not None:
+            need(isinstance(base, dict) and base.get("thread_id") is not None, UNKNOWN)
+        refs = {
+            _reference(head.get(k))
+            for k in ("forked_from_id", "forked_from", "parent_thread_id", "session_id")
+        }
+        if base is not None:
+            refs.add(_reference(base["thread_id"]))
+        if not keys.intersection(refs):
+            continue
+        if copied:
+            parent = head["parent_thread_id"]
+            need(parent == layouts[0].key and match and not match[2], UNKNOWN)
+            need(
+                db.execute(
+                    "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='thread_spawn_edges'"
+                ).fetchone(),
+                UNKNOWN,
+            )
+            child_state = db.execute(
+                "SELECT rollout_path,history_mode,cli_version FROM threads WHERE id=?", (child,)
+            ).fetchone()
+            need(
+                child_state
+                and child_state[1] == "paginated"
+                and child_state[2] in VERSIONS
+                and Path(child_state[0].removeprefix("\\\\?\\")) in (path, logical),
+                UNKNOWN,
+            )
+            edges = db.execute(
+                "SELECT parent_thread_id FROM thread_spawn_edges WHERE child_thread_id=?", (child,)
+            ).fetchall()
+            need(edges == [(parent,)], UNKNOWN)
+        else:
+            need(recover and _restores_boundary(head, targets), DEPENDENCY)
+        verified[child] = head["forked_from_id"]
+    if db is not None:
+        for other, rollout in db.execute(
+            "SELECT id,rollout_path FROM threads WHERE id<>?", (layouts[0].key,)
+        ):
+            if rollout:
+                registered = Path(rollout.removeprefix("\\\\?\\"))
+                if registered.suffix.lower() == ".zst":
+                    registered = registered.with_suffix("")
+                need(seen.get(registered) == other, UNKNOWN)
+        fields = {row[1] for row in db.execute("PRAGMA table_info(threads)")}
+        for field in ("forked_from_id", "attached_thread_parent_id"):
+            if field not in fields:
+                continue
+            for child, source in db.execute(
+                f"SELECT id,{field} FROM threads WHERE {field} IS NOT NULL"
+            ):
+                _reference(source)
+                need(
+                    (source not in keys or verified.get(child) == source)
+                    and (
+                        child not in keys
+                        or (
+                            field == "forked_from_id"
+                            and child == layouts[0].key
+                            and source == layouts[0].parent_thread
+                        )
+                    ),
+                    DEPENDENCY,
+                )
+    return digest(pack(signatures))
+
+
 def validate_state(db: sqlite3.Connection, home: Path, layouts: list[Layout]) -> None:
     thread = layouts[0].key
     parent = layouts[0].parent_thread
@@ -125,22 +262,15 @@ def validate_state(db: sqlite3.Connection, home: Path, layouts: list[Layout]) ->
             and db.execute("SELECT count(*) FROM threads WHERE id=?", (parent,)).fetchone() == (1,),
             "Child relationship does not match the copied parent header.",
         )
-    fields = {row[1] for row in db.execute("PRAGMA table_info(threads)")}
-    if "forked_from_id" in fields:
-        for child, source in db.execute(
-            "SELECT id,forked_from_id FROM threads WHERE forked_from_id IS NOT NULL"
-        ):
-            need(
-                source not in keys
-                and (child not in keys or (child == thread and source == parent)),
-                "A fork depends on this history.",
-            )
 
 
-def inspect(home: Path, raw: Path, tmp: Path, layouts: list[Layout]) -> Path:
+def inspect(
+    home: Path, raw: Path, tmp: Path, layouts: list[Layout], *, recover: bool = False
+) -> tuple[Path, str]:
     with closing(connect(clone(raw, tmp, STATE))) as db:
         validate_state(db, home, layouts)
-    return clone(raw, tmp, HISTORY)
+        dependencies = dependency_digest(home, layouts, db, recover=recover)
+    return clone(raw, tmp, HISTORY), dependencies
 
 
 DELETE_TRIGGER = """CREATE TRIGGER thread_realtime_items_projection_cleanup

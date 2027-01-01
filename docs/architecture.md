@@ -23,6 +23,12 @@ For a single-file subagent history, the child ID must match its filename. The se
 
 ## Write constraints
 
+The CLI checks incoming references before planning cleanup or rollback. A fork can store only a cutoff ordinal and a decoded byte offset into another rollout, even when the state table has no `forked_from_id` column. A change to the parent can invalidate that offset. The check covers the logical thread ID and all segment keys, including partial forks, attached threads and archived rollouts. A plugin estimate or successful diagnosis cannot establish write eligibility.
+
+The CLI reads the first metadata record of other `rollout-*.jsonl` and `rollout-*.jsonl.zst` candidates under `sessions/` and `archived_sessions/`. For a related self-contained subagent it also checks the embedded parent header, registration and spawn edge. Each header is limited to 4 MiB. Unreadable headers, unresolved registered paths and ambiguous dependencies stop maintenance. Archiving a fork does not remove the reference.
+
+Confirmation includes a digest of external header paths and contents. Publication rechecks these headers and the state database and sidecars before segment replacement and before completing the journal. The scan cost increases with the number of rollouts and replacements. Keep all writers closed throughout. See [recovery](recovery.md) for interrupted batches.
+
 Every header, including a copied parent header, and the state row must match a supported marker. The state may still point at a logical `.jsonl` when only its exact compressed sibling exists. Duplicate variants or another thread registered to either path stop the operation. Old `Extension` events for `image_gen.generation` and `web.search` must match the entire indexed `imageGeneration` or `webSearch` object after replacing the discriminator. Extension content stays untouched.
 
 A self-contained child also requires exactly one matching parent in `thread_spawn_edges`, an existing parent state row, and a child projection entirely at or beyond the validated inheritance boundary. Only the child's physical copy and child index are modified. Shared dependencies and ambiguous fork links are rejected. Other formats can still support diagnosis or estimates without an offline write plan.

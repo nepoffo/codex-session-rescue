@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import json
 import re
 import shutil
@@ -17,7 +18,7 @@ import zstandard as zstd
 
 from . import media
 from .discovery import VERSIONS, key_for
-from .storage import ID, Json, checksum, digest, need, pack, parse, reserve, safe
+from .storage import ID, Json, Refusal, checksum, digest, need, pack, parse, reserve, safe
 
 type Paths = dict[str, Path]
 type Event = tuple[str, str | None, str | None, str | None, str | None]
@@ -210,6 +211,59 @@ def _inherited_parent(header: Json, thread: str) -> str | None:
     return None
 
 
+def _embedded_parent(kind: str, payload: Json, parent: str) -> None:
+    need(
+        kind == "session_meta"
+        and payload.get("id") == parent
+        and payload.get("session_id") == parent
+        and payload.get("history_mode") == "paginated"
+        and payload.get("history_base") is None
+        and not payload.get("forked_from_id")
+        and not payload.get("forked_from")
+        and not payload.get("parent_thread_id")
+        and payload.get("subagent_history_start_ordinal") is None,
+        "Invalid embedded parent header.",
+    )
+
+
+def external_header(path: Path, keys: set[str]) -> tuple[Json, str, bool]:
+    """Read only bounded metadata, including the copied header of a related subagent."""
+
+    def record_header(stream: BinaryIO) -> tuple[Json, str]:
+        line = stream.readline(4 * 1024 * 1024)
+        if not line.endswith(b"\n"):
+            raise ValueError
+        row = parse(line)
+        if row["type"] != "session_meta" or not isinstance(row["payload"], dict):
+            raise ValueError
+        return row["payload"], digest(line)
+
+    try:
+        with path.open("rb", buffering=0) as raw:
+            reader = (
+                zstd.ZstdDecompressor().stream_reader(raw, read_across_frames=True, read_size=8192)
+                if path.suffix.lower() == ".zst"
+                else raw
+            )
+            with io.BufferedReader(reader) as stream:
+                head, signature = record_header(stream)
+                parent = _inherited_parent(head, head["id"])
+                if parent is not None and parent in keys:
+                    copied, extra = record_header(stream)
+                    _embedded_parent("session_meta", copied, parent)
+                    need(
+                        head.get("cli_version") in VERSIONS
+                        and copied.get("cli_version") in VERSIONS,
+                        "Unverified copied history.",
+                    )
+                    return head, signature + extra, True
+                return head, signature, False
+    except (ValueError, TypeError, KeyError, Refusal, OSError, RecursionError, zstd.ZstdError):
+        raise Refusal(
+            "Cannot verify an external rollout header. Keep the store unchanged."
+        ) from None
+
+
 def _read_header(lay: Layout, header: Json) -> None:
     version = header.get("cli_version")
     if not isinstance(version, str) or not READ_VERSION.fullmatch(version):
@@ -305,18 +359,7 @@ def read(
                 if i == 1 and parent_id is not None:
                     # The parent is data inside this same file. Never open a
                     # different thread or follow a pointer to a parent rollout.
-                    need(
-                        kind == "session_meta"
-                        and payload.get("id") == parent_id
-                        and payload.get("session_id") == parent_id
-                        and payload.get("history_mode") == "paginated"
-                        and payload.get("history_base") is None
-                        and not payload.get("forked_from_id")
-                        and not payload.get("forked_from")
-                        and not payload.get("parent_thread_id")
-                        and payload.get("subagent_history_start_ordinal") is None,
-                        "Invalid embedded parent header.",
-                    )
+                    _embedded_parent(kind, payload, parent_id)
                     _read_header(lay, payload)
                 else:
                     need((i == 0) == (kind == "session_meta"), "Unexpected header location.")

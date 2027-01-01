@@ -192,6 +192,20 @@ class LegacyTest(unittest.TestCase):
     def test_child_only_changes_local_copy(self) -> None:
         self.roundtrip(True)
 
+    def test_verified_child_copy_does_not_block_parent(self) -> None:
+        self.legacy(True)
+        parent = parse(self.parent.read_bytes().splitlines()[0])["payload"]["id"]
+        child = self.path.read_bytes()
+        self.thread = parent
+        self.run_action("clean")
+        self.assertEqual(self.path.read_bytes(), child)
+        self.run_action("rollback")
+        self.assertEqual(self.path.read_bytes(), child)
+        with closing(sqlite3.connect(self.home / STATE)) as db, db:
+            db.execute("DELETE FROM thread_spawn_edges")
+        with self.assertRaises(Refusal):
+            maintenance.run(self.home, parent, self.vault, "clean")
+
     def test_child_recovery(self) -> None:
         self.legacy(True)
         before = observe(self.home)
