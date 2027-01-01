@@ -153,7 +153,7 @@ def build(temp: Path, cache: Path, output: Path, offline: bool) -> None:
         for name in files:
             z.write(payload / name, name)
         z.writestr("files.json", json.dumps(files, sort_keys=True).encode())
-    exe = temp / "SessionRescueSetup.exe"
+    exe = temp / "ThreadBuoySetup.exe"
     compile_exe(
         "Setup.cs",
         exe,
