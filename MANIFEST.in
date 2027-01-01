@@ -6,3 +6,4 @@ include src/codex_session_rescue/*.py
 # List public documents and test helpers explicitly. Local exports can also be .md or .py.
 include docs/architecture.md docs/recovery.md docs/zh-CN.md
 include tests/demo.py tests/interrupt.py tests/test_rescue.py tests/test_packaging.py
+include tests/test_legacy.py

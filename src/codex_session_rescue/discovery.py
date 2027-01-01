@@ -20,7 +20,15 @@ SEGMENT = re.compile(
     + ID
     + r"))?\.jsonl(?:\.zst)?"
 )
-VERSIONS = {"0.180.0-alpha.5", "0.180.0-alpha.5.1"}
+# Exact client markers only. Every segment and the state row must match.
+VERSIONS = {
+    "0.163.0-alpha.10.2",
+    "0.163.0-alpha.11.2",
+    "0.173.0-alpha.4.1",
+    "0.178.0-alpha.5",
+    "0.180.0-alpha.5",
+    "0.180.0-alpha.5.1",
+}
 
 
 def key_for(name: str, thread: str) -> str:

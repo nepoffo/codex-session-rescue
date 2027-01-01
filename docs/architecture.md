@@ -2,24 +2,30 @@
 
 ## Scope
 
-The CLI takes an explicit data directory. File discovery scans the calendar tree below `sessions/` for lowercase, canonical rollout filenames with a logical UUID and an optional segment UUID suffix. Only filenames and sizes are needed for listing. Duplicate segment keys, identical compressed and uncompressed keys, ambiguous parentage, broken links and inconsistent identities stop processing. Archived stores and cross-thread forks are unsupported.
+The CLI takes an explicit data directory. File discovery scans the calendar tree below `sessions/` for lowercase, canonical rollout filenames with a logical UUID and an optional segment UUID suffix. Only filenames and sizes are needed for CLI listing. Duplicate segment keys, overlapping compressed and uncompressed copies, ambiguous parentage, broken links and inconsistent identities stop processing. Archived stores and cross-thread writes are unsupported.
 
 Read-only diagnosis uses the segment headers and rollout records. It can work without SQLite when the records are understood. It does not certify compatibility. Writes require Windows, a local private filesystem with ordinary files, known version markers and a verified index layout. Linux and macOS writes are disabled. Support for those platforms' read-only behavior is unverified.
 
 | Write prerequisite | Checked shape |
 | --- | --- |
-| Storage | Active `paginated` thread with a matching registered rollout and client marker `0.180.0-alpha.5` or `0.180.0-alpha.5.1` |
+| Storage | Active `paginated` thread with a matching registered rollout. Exact accepted markers are `0.163.0-alpha.10.2`, `0.163.0-alpha.11.2`, `0.173.0-alpha.4.1`, `0.178.0-alpha.5`, `0.180.0-alpha.5` and `0.180.0-alpha.5.1`. |
 | Rollouts | UTF-8 JSONL, LF-terminated records, or complete Zstandard frames, including concatenated frames |
-| Top-level records | `session_meta`, `response_item`, `event_msg`, `turn_context`, `compacted`, `world_state`, `token_usage_record` |
+| Top-level records | `session_meta`, `response_item`, `event_msg`, `turn_context`, `compacted`, `world_state`, `token_usage_record` and narrowly validated `inter_agent_communication_metadata` |
 | State | `state_5.sqlite`, with the target in `threads` |
 | Projection | `thread_history_1.sqlite`, with matching turn, item and projection-state rows |
 | Additional snapshots | `turn_metadata_1.sqlite` and `session_index.jsonl` when present, plus recognized SQLite sidecars |
 
-Support is structural. A new outer record, unrecognized database version, incomplete snapshot metadata or unexpected trigger requires review. The one accepted trigger deletes realtime rows after projection deletion. The utility performs no such deletion. The state and optional databases receive no SQL updates.
+## Write constraints
+
+Every header, including a copied parent header, and the state row must match a supported marker. The state may still point at a logical `.jsonl` when only its exact compressed sibling exists. Duplicate variants or another thread registered to either path stop the operation. Old `Extension` events for `image_gen.generation` and `web.search` must match the entire indexed `imageGeneration` or `webSearch` object after replacing the discriminator. Extension content stays untouched.
+
+A self-contained child also requires exactly one matching parent in `thread_spawn_edges`, an existing parent state row, and a child projection entirely at or beyond the validated inheritance boundary. Only the child's physical copy and child index are modified. Shared dependencies and ambiguous fork links are rejected. Other formats can still support diagnosis or estimates without an offline write plan.
+
+A new outer record, unrecognized database version, incomplete snapshot metadata or unexpected trigger requires review. The one accepted trigger deletes realtime rows after projection deletion. The utility performs no such deletion. The state and optional databases receive no SQL updates.
 
 ## Reading and transformation
 
-1. `discovery` groups files and checks paths. The first segment uses the thread UUID. A child uses the filename suffix as its projection key, even if the header repeats the logical ID in both ID fields. Both supported client markers may occur within one chain.
+1. `discovery` groups files and checks paths. The first segment uses the thread UUID. A child uses the filename suffix as its projection key, even if the header repeats the logical ID in both ID fields. The supported client markers may occur in one chain.
 2. `segments` follows `history_base.thread_id`. The global exclusive ordinal minus the parent start gives a parent-local record count. Its offset must equal the referenced byte end in the **decoded parent**. A child's first row occupies its own ordinal. A superseded parent tail remains part of the physical file and its index.
 3. `diagnose` replays response items over linked prefixes only. Each linked compaction replaces the estimate with its replacement history. The separate stored count includes every copy. World-state, usage and untouched rows pass through byte for byte. Changed JSON records may be serialized more compactly.
 4. `media` accepts structured `input_image` and `input_audio` data URLs in recognized outputs. It preserves normal text and adds a marker if a tool output would be empty. Aligned nonempty transcripts in snapshot metadata become input text at the corresponding audio position. Unsupported legacy image arrays, attachment-only user messages and ambiguous transcript alignment can block the selected policy. The tool does not search arbitrary strings for media.

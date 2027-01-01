@@ -98,6 +98,10 @@ def strip_item(item: Json, metadata: Json | None, policy: Policy, counts: Counts
             if tr:
                 need(pos < len(tr), "Audio and transcript counts differ.")
                 if tr[pos]:
+                    need(
+                        owner == "tool",
+                        "A user audio transcript would change the original message text.",
+                    )
                     kept.append({"type": "input_text", "text": "[Audio transcript] " + tr[pos]})
                     counts["transcripts_preserved"] += 1
             pos += 1

@@ -2,20 +2,74 @@
 
 from __future__ import annotations
 
+import json
+import re
 import shutil
 import uuid
 from collections import Counter
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import BinaryIO
 
 import zstandard as zstd
 
 from . import media
 from .discovery import VERSIONS, key_for
-from .storage import Json, checksum, digest, need, pack, parse, reserve, safe
+from .storage import ID, Json, checksum, digest, need, pack, parse, reserve, safe
 
 type Paths = dict[str, Path]
 type Event = tuple[str, str | None, str | None, str | None, str | None]
+
+# Keep the writer's vocabulary closed. An in-memory estimate can also use
+# structurally compatible 0.x paginated histories and verified metadata.
+WRITE_RECORDS = frozenset(
+    {
+        "session_meta",
+        "response_item",
+        "event_msg",
+        "turn_context",
+        "compacted",
+        "world_state",
+        "token_usage_record",
+    }
+)
+READ_VERSION = re.compile(r"0\.[0-9]+\.[0-9]+(?:-alpha(?:\.[0-9]+)+)?")
+
+
+def _frames(stream: BinaryIO) -> Iterator[bytes]:
+    """Decode complete frames even when a record straddles a frame boundary."""
+    obj = zstd.ZstdDecompressor().decompressobj()
+    while chunk := stream.read(8192):
+        while chunk:
+            if obj.eof:
+                obj = zstd.ZstdDecompressor().decompressobj()
+            yield obj.decompress(chunk)
+            chunk = obj.unused_data if obj.eof else b""
+    need(obj.eof, "Incomplete Zstandard frame.")
+
+
+def _decoded_lines(stream: BinaryIO) -> Iterator[bytes]:
+    pending = bytearray()
+    for block in _frames(stream):
+        start = 0
+        while (end := block.find(b"\n", start)) >= 0:
+            pending.extend(block[start : end + 1])
+            yield bytes(pending)
+            pending.clear()
+            start = end + 1
+        pending.extend(block[start:])
+    if pending:
+        yield bytes(pending)
+
+
+@contextmanager
+def _lines(path: Path) -> Iterator[Iterator[bytes]]:
+    # The plugin reads compressed files in place. The CLI also passes plain
+    # scratch copies here for its independent before/after validation.
+    with path.open("rb") as stream:
+        yield _decoded_lines(stream) if path.suffix == ".zst" else iter(stream)
 
 
 def decode(src: Path, tmp: Path) -> Path:
@@ -23,20 +77,12 @@ def decode(src: Path, tmp: Path) -> Path:
         return src
     dest = tmp / uuid.uuid4().hex
     with src.open("rb") as stream, dest.open("xb") as out:
-        # A valid LF at the end of a partial frame does not imply a clean EOF.
-        obj = zstd.ZstdDecompressor().decompressobj()
         check_at = 0
-        while chunk := stream.read(8192):
-            while chunk:
-                if obj.eof:
-                    obj = zstd.ZstdDecompressor().decompressobj()
-                data = obj.decompress(chunk)
-                if out.tell() + len(data) >= check_at:
-                    reserve(tmp, len(data))
-                    check_at = out.tell() + 64 * 1024**2
-                out.write(data)
-                chunk = obj.unused_data if obj.eof else b""
-        need(obj.eof, "Incomplete Zstandard frame.")
+        for data in _frames(stream):
+            if out.tell() + len(data) >= check_at:
+                reserve(tmp, len(data))
+                check_at = out.tell() + 64 * 1024**2
+            out.write(data)
     return dest
 
 
@@ -65,6 +111,11 @@ class Layout:
     events: dict[int, Event] = field(default_factory=dict)
     signatures: list[str] = field(default_factory=list)
     cut: int = 0
+    write_blockers: set[str] = field(default_factory=set)
+    preview_blocker: str | None = None
+    inherited_end: int | None = None
+    parent_thread: str | None = None
+    extensions: dict[int, tuple[str, str]] = field(default_factory=dict)
 
     @property
     def size(self) -> int:
@@ -77,6 +128,15 @@ def text_id(item: Json) -> str:
     else:
         texts = [item["text"]]
     return digest(pack([item.get("phase"), texts]))
+
+
+def item_digest(item: Json) -> str:
+    """Compare complete projection JSON independently of object key order."""
+    return digest(
+        json.dumps(
+            item, sort_keys=True, ensure_ascii=False, allow_nan=False, separators=(",", ":")
+        ).encode()
+    )
 
 
 def record(row: Json, lay: Layout, i: int) -> None:
@@ -100,6 +160,17 @@ def record(row: Json, lay: Layout, i: int) -> None:
         event = (p["type"], p.get("turn_id"), item.get("id"), tag, info)
         lay.events[i] = event
         identity.append(event)
+        if tag == "Extension":
+            projected = {"image_gen.generation": "imageGeneration", "web.search": "webSearch"}.get(
+                item.get("kind", "")
+            )
+            if projected:
+                cached = dict(item, type=projected)
+                del cached["kind"]
+                lay.extensions[i] = (projected, item_digest(cached))
+                identity.append(lay.extensions[i])
+    if kind == "inter_agent_communication_metadata":
+        identity.append(p)
     if kind == "compacted":
         identity.append(p.get("retained_context"))
     for msg, _ in media.history(kind, p):
@@ -115,28 +186,79 @@ def record(row: Json, lay: Layout, i: int) -> None:
     lay.signatures.append(digest(pack(identity)))
 
 
+def _inherited_parent(header: Json, thread: str) -> str | None:
+    """Recognize a self-contained child with an embedded snapshot of its parent."""
+    parent = header.get("parent_thread_id")
+    start = header.get("subagent_history_start_ordinal")
+    if (
+        isinstance(parent, str)
+        and re.fullmatch(ID, parent)
+        and parent != thread
+        and header.get("id") == thread
+        and header.get("session_id") == header.get("forked_from_id") == parent
+        and header.get("history_mode") == "paginated"
+        and not header.get("forked_from")
+        and header.get("history_base") is None
+        and type(start) is int
+        and start >= 2
+    ):
+        return parent
+    return None
+
+
+def _read_header(lay: Layout, header: Json) -> None:
+    version = header.get("cli_version")
+    if not isinstance(version, str) or not READ_VERSION.fullmatch(version):
+        lay.preview_blocker = "client_version"
+    if not isinstance(version, str) or version not in VERSIONS:
+        lay.write_blockers.add("client_version")
+    if header.get("history_mode") != "paginated" or not header.get("session_id"):
+        lay.preview_blocker = "storage_mode"
+    if header.get("forked_from_id") or header.get("forked_from"):
+        if lay.inherited_end is None:
+            lay.preview_blocker = "fork_layout"
+    elif header.get("parent_thread_id") or header.get("subagent_history_start_ordinal") is not None:
+        lay.preview_blocker = "fork_layout"
+
+
+def _known_record(kind: str, payload: Json) -> bool:
+    return kind in WRITE_RECORDS or (
+        kind == "inter_agent_communication_metadata"
+        and isinstance(payload, dict)
+        and set(payload) == {"trigger_turn"}
+        and type(payload["trigger_turn"]) is bool
+    )
+
+
 def chain(paths: Paths, thread: str, strict: bool) -> list[str]:
     links: dict[str | None, str] = {}
     for name, path in paths.items():
-        with path.open("rb") as f:
-            head = parse(f.readline())
+        with _lines(path) as lines:
+            head = parse(next(lines, b""))
         p = head["payload"]
         key = key_for(name, thread)
+        inherited = len(paths) == 1 and key == thread and _inherited_parent(p, thread) is not None
         need(
             head["type"] == "session_meta"
             and p["id"] == thread
-            and p.get("session_id", thread) in {thread, key},
+            and (p.get("session_id", thread) in {thread, key} or inherited),
             "Header and segment identities differ.",
         )
         if strict:
             need(
                 p.get("history_mode") == "paginated"
-                and p.get("session_id") in {thread, key}
+                and (p.get("session_id") in {thread, key} or inherited)
                 and p.get("cli_version") in VERSIONS,
                 "Unsupported client version or storage mode.",
             )
             need(
-                not p.get("forked_from_id") and not p.get("forked_from"),
+                inherited
+                or not (
+                    p.get("forked_from_id")
+                    or p.get("forked_from")
+                    or p.get("parent_thread_id")
+                    or p.get("subagent_history_start_ordinal") is not None
+                ),
                 "Forked histories cannot be modified.",
             )
         link = p.get("history_base")
@@ -162,26 +284,46 @@ def read(
     layouts: list[Layout] = []
     for name in chain(paths, thread, strict):
         lay = Layout(name, key_for(name, thread), 0)
-        with paths[name].open("rb") as stream:
+        parent_id = None
+        with _lines(paths[name]) as stream:
             for i, line in enumerate(stream):
                 need(line.endswith(b"\n"), f"Unfinished record at local line {i + 1}.")
                 obj = parse(line)
                 kind = obj["type"]
-                need((i == 0) == (kind == "session_meta"), "Unexpected header location.")
-                if strict:
+                payload = obj["payload"]
+                if i == 0:
+                    if len(paths) == 1 and lay.key == thread:
+                        parent_id = _inherited_parent(payload, thread)
+                    if parent_id is not None:
+                        lay.parent_thread = parent_id
+                        lay.inherited_end = payload["subagent_history_start_ordinal"]
+                    _read_header(lay, payload)
+                if i == 1 and parent_id is not None:
+                    # The parent is data inside this same file. Never open a
+                    # different thread or follow a pointer to a parent rollout.
                     need(
-                        kind
-                        in {
-                            "session_meta",
-                            "response_item",
-                            "event_msg",
-                            "turn_context",
-                            "compacted",
-                            "world_state",
-                            "token_usage_record",
-                        },
-                        "Unknown top-level rollout record.",
+                        kind == "session_meta"
+                        and payload.get("id") == parent_id
+                        and payload.get("session_id") == parent_id
+                        and payload.get("history_mode") == "paginated"
+                        and payload.get("history_base") is None
+                        and not payload.get("forked_from_id")
+                        and not payload.get("forked_from")
+                        and not payload.get("parent_thread_id")
+                        and payload.get("subagent_history_start_ordinal") is None,
+                        "Invalid embedded parent header.",
                     )
+                    _read_header(lay, payload)
+                else:
+                    need((i == 0) == (kind == "session_meta"), "Unexpected header location.")
+                if strict and kind == "session_meta":
+                    need(
+                        not lay.write_blockers and not lay.preview_blocker,
+                        "Unsupported client version or storage mode.",
+                    )
+                if not _known_record(kind, payload):
+                    need(not strict, "Unknown top-level rollout record.")
+                    lay.preview_blocker = "record_type"
                 if i == 0 and layouts:
                     base = obj["payload"]["history_base"]
                     parent = layouts[-1]
@@ -201,7 +343,13 @@ def read(
                     media.strip_record(kind, obj["payload"], cleaned, probe)
                     need(not probe, "Eligible media remains after transformation.")
                 record(obj, lay, i)
-                lay.offsets.append(stream.tell())
+                lay.offsets.append(lay.offsets[-1] + len(line))
+        if lay.inherited_end is not None:
+            boundary = lay.events.get(lay.inherited_end)
+            need(
+                boundary and boundary[0] == "thread_settings_applied",
+                "Invalid inherited history boundary.",
+            )
         lay.cut = len(lay.signatures)
         layouts.append(lay)
     return layouts
@@ -211,14 +359,19 @@ def same_history(left: list[Layout], right: list[Layout]) -> None:
     need(
         len(left) == len(right)
         and all(
-            (a.key, a.start, a.cut, a.signatures) == (b.key, b.start, b.cut, b.signatures)
+            (a.key, a.start, a.cut, a.parent_thread, a.inherited_end, a.signatures)
+            == (b.key, b.start, b.cut, b.parent_thread, b.inherited_end, b.signatures)
             for a, b in zip(left, right, strict=True)
         ),
         "Changed message text, retained context, identity or ordering.",
     )
 
 
-def analyze(paths: Paths, layouts: list[Layout]) -> Json:
+def analyze(paths: Paths, layouts: list[Layout], *, preview: media.Policy | None = None) -> Json:
+    """Replay a linked history and optionally simulate media removal on parsed rows."""
+    changes: media.Counts = Counter()
+    after: media.Counts = Counter()
+    record_delta = 0
     physical: media.Counts = Counter()
     active: media.Counts = Counter()
     rows = []
@@ -237,19 +390,28 @@ def analyze(paths: Paths, layouts: list[Layout]) -> Json:
         )
         linked_bytes += lay.offsets[lay.cut]
         messages += sum(i < lay.cut and e[4] is not None for i, e in lay.events.items())
-        with paths[lay.name].open("rb") as stream:
+        with _lines(paths[lay.name]) as stream:
             for i, line in enumerate(stream):
                 row = parse(line)
                 kind, p = row["type"], row["payload"]
                 if i < lay.cut and kind == "compacted":
                     resets += 1
                     active.clear()
+                    after.clear()
                 for item, meta in media.history(kind, p):
                     metrics = media.inventory(item, meta)
                     physical.update(metrics)
                     if i < lay.cut:
                         active.update(metrics)
-    return {
+                if preview is not None:
+                    count = changes.total()
+                    media.strip_record(kind, p, preview, changes)
+                    if changes.total() != count:
+                        record_delta += len(line) - len(pack(row)) - 1
+                    if i < lay.cut:
+                        for item, meta in media.history(kind, p):
+                            after.update(media.inventory(item, meta))
+    result: Json = {
         "segments": rows,
         "decoded_bytes": sum(a.size for a in layouts),
         "linked_bytes": linked_bytes,
@@ -258,6 +420,11 @@ def analyze(paths: Paths, layouts: list[Layout]) -> Json:
         "stored_items": dict(physical),
         "active_estimate": dict(active),
     }
+    if preview is not None:
+        result.update(
+            changes=dict(changes), active_after=dict(after), decoded_record_savings=record_delta
+        )
+    return result
 
 
 def rewrite(

@@ -39,7 +39,7 @@ Item and media byte totals use compact UTF-8 JSON. Counts with no occurrences ma
 
 ## Inspect one session
 
-Windows writes support paginated stores with client markers `0.180.0-alpha.5` and `0.180.0-alpha.5.1`, including a mix of the two. Other platforms have read-only commands and dry runs. Even a recognized version must pass the [format checks](docs/architecture.md).
+Windows writes support the exact paginated client builds in the [compatibility table](docs/architecture.md), including mixed histories across supported 0.163, 0.173, 0.178 and 0.180 builds. Index, storage and backup validation still apply. Other platforms remain read-only.
 
 Use a short, private local path for the vault to avoid Windows path limits. Choose one dedicated vault per data directory and reuse it for all operations. Its parent must already exist and be writable. In this example replace the input directory with your chosen store and select a new or existing rescue vault.
 

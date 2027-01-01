@@ -28,6 +28,7 @@ PUBLIC = {
     "tests/interrupt.py",
     "tests/test_rescue.py",
     "tests/test_packaging.py",
+    "tests/test_legacy.py",
 }
 PRIVATE = {
     ".codex/auth.json",
