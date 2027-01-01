@@ -143,6 +143,10 @@ def summarize(draft: Draft, book: Json, directory: Path) -> Json:
         "Only rollout sizes are shown. Backups consume additional space. Close all clients before writing.",
     ]
     action = "recover" if draft.reverse else plan["action"]
+    if draft.layouts[0].inherited_end is not None:
+        warnings.append(
+            "The selected child includes its own copy of parent history. Only the child copy and its projection are targeted."
+        )
     if action == "clean":
         warnings += [
             ESTIMATE,

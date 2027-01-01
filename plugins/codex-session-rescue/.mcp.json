@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "rescue": {
+      "command": "codex-session-rescue-mcp",
+      "args": [],
+      "env_vars": ["CODEX_SESSION_RESCUE_HOME", "CODEX_SESSION_RESCUE_HIDE_TITLES"],
+      "tool_timeout_sec": 180
+    }
+  }
+}

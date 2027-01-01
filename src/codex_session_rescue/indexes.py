@@ -10,7 +10,7 @@ from typing import Any
 
 from .discovery import HISTORY, STATE, VERSIONS
 from .media import Counts, Policy, strip_view
-from .segments import Layout, same_history, text_id
+from .segments import Layout, item_digest, same_history, text_id
 from .storage import Refusal, copy_file, need, pack, parse, safe
 
 type Changes = list[list[Any]]
@@ -71,35 +71,75 @@ def clone(raw: Path, tmp: Path, name: str) -> Path:
     return path
 
 
-def inspect(home: Path, raw: Path, tmp: Path, layouts: list[Layout]) -> Path:
+def _registered_paths(home: Path, layout: Layout) -> set[Path]:
+    # Codex may register the logical .jsonl path after compressing the file.
+    # Discovery independently rejects duplicate physical copies for one key.
+    path = home / layout.name
+    if path.suffix == ".zst":
+        plain = path.with_suffix("")
+        need(not safe(plain).exists(), "Ambiguous compressed and plain rollout.")
+        return {path, plain}
+    return {path, path.with_suffix(".jsonl.zst")}
+
+
+def validate_state(db: sqlite3.Connection, home: Path, layouts: list[Layout]) -> None:
     thread = layouts[0].key
-    with closing(connect(clone(raw, tmp, STATE))) as db:
-        state = db.execute(
-            "SELECT rollout_path,history_mode,archived,cli_version FROM threads WHERE id=?",
-            (thread,),
+    parent = layouts[0].parent_thread
+    state = db.execute(
+        "SELECT rollout_path,history_mode,archived,cli_version FROM threads WHERE id=?", (thread,)
+    ).fetchall()
+    need(
+        len(state) == 1 and state[0][1:3] == ("paginated", 0) and state[0][3] in VERSIONS,
+        "Session is absent, archived, or has an unsupported mode or version.",
+    )
+    path = Path(state[0][0].removeprefix("\\\\?\\"))
+    active = home / layouts[-1].name
+    need(
+        path == active or (active.suffix == ".zst" and path == active.with_suffix("")),
+        "Active segment does not match the state index.",
+    )
+    keys = {lay.key for lay in layouts}
+    targets = {p for lay in layouts for p in _registered_paths(home, lay)}
+    for other, rollout in db.execute("SELECT id,rollout_path FROM threads WHERE id<>?", (thread,)):
+        need(
+            other not in keys
+            and (not rollout or Path(rollout.removeprefix("\\\\?\\")) not in targets),
+            "Another thread owns a selected segment.",
+        )
+    if parent:
+        need(
+            len(layouts) == 1 and parent not in keys and layouts[0].inherited_end is not None,
+            "Child layout is not self-contained.",
+        )
+        need(
+            db.execute(
+                "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='thread_spawn_edges'"
+            ).fetchone(),
+            "Missing child relationship index.",
+        )
+        edges = db.execute(
+            "SELECT parent_thread_id FROM thread_spawn_edges WHERE child_thread_id=?", (thread,)
         ).fetchall()
         need(
-            len(state) == 1 and state[0][1:3] == ("paginated", 0) and state[0][3] in VERSIONS,
-            "Session is absent, archived, or has an unsupported mode or version.",
+            edges == [(parent,)]
+            and db.execute("SELECT count(*) FROM threads WHERE id=?", (parent,)).fetchone() == (1,),
+            "Child relationship does not match the copied parent header.",
         )
-        path = Path(state[0][0].removeprefix("\\\\?\\"))
-        need(path == home / layouts[-1].name, "Active segment does not match the state index.")
-        fields = {row[1] for row in db.execute("PRAGMA table_info(threads)")}
-        keys = {lay.key for lay in layouts}
-        targets = {home / lay.name for lay in layouts}
-        for other, rollout in db.execute(
-            "SELECT id,rollout_path FROM threads WHERE id<>?", (thread,)
+    fields = {row[1] for row in db.execute("PRAGMA table_info(threads)")}
+    if "forked_from_id" in fields:
+        for child, source in db.execute(
+            "SELECT id,forked_from_id FROM threads WHERE forked_from_id IS NOT NULL"
         ):
             need(
-                other not in keys
-                and (not rollout or Path(rollout.removeprefix("\\\\?\\")) not in targets),
-                "Another thread owns a selected segment.",
+                source not in keys
+                and (child not in keys or (child == thread and source == parent)),
+                "A fork depends on this history.",
             )
-        if "forked_from_id" in fields:
-            for child, parent in db.execute(
-                "SELECT id,forked_from_id FROM threads WHERE forked_from_id IS NOT NULL"
-            ):
-                need(child not in keys and parent not in keys, "A fork depends on this history.")
+
+
+def inspect(home: Path, raw: Path, tmp: Path, layouts: list[Layout]) -> Path:
+    with closing(connect(clone(raw, tmp, STATE))) as db:
+        validate_state(db, home, layouts)
     return clone(raw, tmp, HISTORY)
 
 
@@ -172,6 +212,13 @@ def identify(db: sqlite3.Connection, layouts: list[Layout]) -> None:
             and (rev is None or rev in lay.offsets),
             "Projection position does not match the decoded segment.",
         )
+        if lay.inherited_end is not None:
+            need(
+                ordinal >= lay.inherited_end
+                and all(lo >= lay.inherited_end for _, lo, *_ in turns)
+                and all(n >= lay.inherited_end for _, _, n, *_ in items),
+                "Child projection unexpectedly indexes inherited parent records.",
+            )
         for tid, lo, byte, hi, end in turns:
             pos = lo - start
             need(
@@ -191,6 +238,12 @@ def identify(db: sqlite3.Connection, layouts: list[Layout]) -> None:
             if not event or event[:3] != ("item_completed", tid, item_id):
                 raise Refusal("Item and rollout position differ.")
             obj = parse(body)
+            if event[3] == "Extension":
+                need(
+                    lay.extensions.get(n - start) == (kind, item_digest(obj)),
+                    "Extension data or projected item type mismatch.",
+                )
+                continue
             need(
                 obj["id"] == item_id
                 and obj["type"] == kind

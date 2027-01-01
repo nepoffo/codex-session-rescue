@@ -1,0 +1,24 @@
+{
+  "name": "codex-session-rescue",
+  "version": "0.2.0-beta.1",
+  "description": "Inspect local Codex session media and compare read-only cleanup estimates.",
+  "author": {
+    "name": "Codex Session Rescue contributors"
+  },
+  "license": "MIT",
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "Codex Session Rescue",
+    "brandColor": "#0F766E",
+    "composerIcon": "./assets/icon.png",
+    "logo": "./assets/logo.png",
+    "shortDescription": "Find large sessions and estimate media cleanup.",
+    "longDescription": "Choose a local session by title and number. Ask to hide titles for privacy. Compare cleanup previews before making a separate offline CLI plan.",
+    "category": "Productivity",
+    "defaultPrompt": [
+      "List my five largest local sessions and let me choose one by number.",
+      "帮我看看哪些对话最占空间，等我选编号和预览范围。"
+    ]
+  }
+}

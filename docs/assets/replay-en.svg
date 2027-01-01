@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="288" viewBox="0 0 1000 288" role="img" aria-labelledby="title description">
+  <title id="title">What stays in the active history?</title>
+  <desc id="description">Synthetic session  /  Replay estimate. Before cleanup 39,224 B, Tools only 6,304 B, Include user media 760 B.</desc>
+  <rect width="1000" height="288" rx="18" fill="#0B2335"/>
+  <g font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif">
+    <text x="32" y="46" text-anchor="start" font-size="27" font-weight="700" fill="#EAF5FD">What stays in the active history?</text>
+    <text x="968" y="44" text-anchor="end" font-size="18" font-weight="500" fill="#9CEADB">Synthetic session  /  Replay estimate</text>
+    <text x="32" y="91" text-anchor="start" font-size="18" font-weight="500" fill="#AAC3D4">Scope</text>
+    <text x="699" y="91" text-anchor="end" font-size="18" font-weight="500" fill="#AAC3D4">Item size</text>
+    <text x="837" y="91" text-anchor="end" font-size="18" font-weight="500" fill="#AAC3D4">Images</text>
+    <text x="947" y="91" text-anchor="end" font-size="18" font-weight="500" fill="#AAC3D4">Audio</text>
+    <path d="M32 108H968" stroke="#345064"/>
+    <text x="32" y="147" text-anchor="start" font-size="21" font-weight="500" fill="#EAF5FD">Before cleanup</text>
+    <path d="M247 141H581" stroke="#203E52" stroke-width="14"/><path d="M247 141h334.000" stroke="#91A9BC" stroke-width="14"/>
+    <text x="699" y="147" text-anchor="end" font-size="21" font-weight="700" fill="#91A9BC">39,224 B</text>
+    <text x="837" y="147" text-anchor="end" font-size="21" font-weight="500" fill="#EAF5FD">3</text>
+    <text x="947" y="147" text-anchor="end" font-size="21" font-weight="500" fill="#EAF5FD">2</text>
+    <text x="32" y="202" text-anchor="start" font-size="21" font-weight="500" fill="#EAF5FD">Tools only</text>
+    <path d="M247 196H581" stroke="#203E52" stroke-width="14"/><path d="M247 196h53.680" stroke="#53E1C1" stroke-width="14"/>
+    <text x="699" y="202" text-anchor="end" font-size="21" font-weight="700" fill="#53E1C1">6,304 B</text>
+    <text x="837" y="202" text-anchor="end" font-size="21" font-weight="500" fill="#EAF5FD">1</text>
+    <text x="947" y="202" text-anchor="end" font-size="21" font-weight="500" fill="#EAF5FD">0</text>
+    <text x="32" y="257" text-anchor="start" font-size="21" font-weight="500" fill="#EAF5FD">Include user media</text>
+    <path d="M247 251H581" stroke="#203E52" stroke-width="14"/><path d="M247 251h6.472" stroke="#FF9B76" stroke-width="14"/>
+    <text x="699" y="257" text-anchor="end" font-size="21" font-weight="700" fill="#FF9B76">760 B</text>
+    <text x="837" y="257" text-anchor="end" font-size="21" font-weight="500" fill="#EAF5FD">0</text>
+    <text x="947" y="257" text-anchor="end" font-size="21" font-weight="500" fill="#EAF5FD">0</text>
+  </g>
+</svg>
