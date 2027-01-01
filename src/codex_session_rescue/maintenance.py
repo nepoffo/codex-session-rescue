@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import indexes, rollback, segments, storage, vault
-from .discovery import HISTORY, discover
+from .discovery import HISTORY, STATE, SUFFIXES, discover
 from .discovery import segments as filenames
 from .media import Counts, Policy
 from .segments import Layout, Paths
@@ -45,7 +45,32 @@ class Draft:
     sources: Paths
     layouts: list[Layout]
     report: Json
+    dependencies: str | None
     reverse: bool = False
+
+    def check_dependencies(self, home: Path) -> None:
+        if self.dependencies is None:
+            need(self.reverse, "Missing dependency check.")
+            return
+        need(
+            indexes.dependency_digest(home, self.layouts) == self.dependencies,
+            "External session headers changed. Check fork dependencies and make a fresh plan.",
+        )
+        # The history DB is in our transaction. State and all its sidecars are read-only.
+        for suffix in SUFFIXES:
+            name = STATE + suffix
+            path = safe(home / name)
+            info = self.meta["files"].get(name)
+            need(
+                (not path.exists() and info is None)
+                or (
+                    info is not None
+                    and path.exists()
+                    and stamp(path) == self.meta["initial"][name]
+                    and checksum(path) == info["sha256"]
+                ),
+                "Session state changed. Check fork dependencies before retrying.",
+            )
 
 
 def prepare(
@@ -74,7 +99,7 @@ def prepare(
     raw = tmp / "raw"
     paths = segments.unpack(raw, filenames(meta["files"]), tmp)
     prior = segments.read(paths, thread)
-    db = indexes.inspect(home, raw, tmp, prior)
+    db, dependencies = indexes.inspect(home, raw, tmp, prior)
     storage.reserve(tmp, 3 * sum(layout.size for layout in prior))
     counts: Counts = Counter()
     restore: indexes.Restore = {}
@@ -113,7 +138,7 @@ def prepare(
     if action == "clean":
         report["active_before"] = segments.analyze(paths, prior)["active_estimate"]
         report["active_after"] = segments.analyze(dest, layouts)["active_estimate"]
-    return Draft(meta, plan, sources, layouts, report)
+    return Draft(meta, plan, sources, layouts, report, dependencies)
 
 
 def prepare_recovery(home: Path, thread: str, directory: Path, tmp: Path, ref: Json) -> Draft:
@@ -128,9 +153,28 @@ def prepare_recovery(home: Path, thread: str, directory: Path, tmp: Path, ref: J
         )
     sources = {n: root / "raw" / n for n in names}
     layouts = segments.read(segments.unpack(root / "raw", names, tmp), thread)
-    db = indexes.inspect(home, tmp / "raw", tmp, layouts)
+    # An interruption before the first replacement can leave a pending entry
+    # even though SQLite rolled back. Never write to this store just to clear it.
+    if all(meta["files"][n] == old["files"][n] for n in names) and not meta["files"].get(
+        HISTORY + "-journal", {}
+    ).get("size"):
+        current = indexes.clone(tmp / "raw", tmp / "current", HISTORY)
+        previous = indexes.clone(root / "raw", tmp / "previous", HISTORY)
+        if checksum(current) == checksum(previous):
+            with closing(
+                indexes.connect(indexes.clone(tmp / "raw", tmp / "current", STATE))
+            ) as state:
+                indexes.validate_state(state, home, layouts)
+            with closing(indexes.connect(current)) as conn:
+                indexes.apply_rows(conn, plan["changes"], layouts, reverse=True, verify_only=True)
+            return Draft(
+                meta, plan, sources, layouts, {"interrupted_action": plan["action"]}, None, True
+            )
+    db, dependencies = indexes.inspect(home, tmp / "raw", tmp, layouts, recover=True)
     indexes.rehearse(db, plan["changes"], layouts, reverse=True)
-    return Draft(meta, plan, sources, layouts, {"interrupted_action": plan["action"]}, True)
+    return Draft(
+        meta, plan, sources, layouts, {"interrupted_action": plan["action"]}, dependencies, True
+    )
 
 
 def summarize(draft: Draft, book: Json, directory: Path) -> Json:
@@ -158,6 +202,8 @@ def summarize(draft: Draft, book: Json, directory: Path) -> Json:
             )
     elif action == "rollback":
         warnings.append("Restores the selected batch prefixes, retaining appended records.")
+    elif draft.dependencies is None:
+        warnings.append("Original segments and index verified. Only the backup vault will change.")
     else:
         warnings.append(
             "Returns to the pre-interruption state. Keep all clients closed until verified."
@@ -169,7 +215,7 @@ def summarize(draft: Draft, book: Json, directory: Path) -> Json:
         "disk_after": after,
         "saved_bytes": disk - after,
         "backup_raw_bytes": sum(row["size"] for row in meta["files"].values()),
-        "projection_patches": len(plan["changes"]),
+        "projection_patches": 0 if draft.dependencies is None else len(plan["changes"]),
         "warnings": warnings,
     }
     if action == "clean":
@@ -180,7 +226,9 @@ def summarize(draft: Draft, book: Json, directory: Path) -> Json:
         report["status"] = "no changes"
     else:
         report["status"] = "dry run"
-        report["confirmation"] = digest(pack([str(directory), book, meta, plan, draft.reverse]))
+        report["confirmation"] = digest(
+            pack([str(directory), book, meta, plan, draft.reverse, draft.dependencies])
+        )
     return report
 
 
@@ -195,6 +243,11 @@ def write_live(
         for n, value in plan["post"].items()
     }
     need(expected == {n: checksum(p) for n, p in draft.sources.items()}, "Staged source mismatch.")
+    if draft.reverse and draft.dependencies is None:
+        storage.offline()
+        vault.unchanged(home, draft.meta)
+        vault.update(directory, home, pending, final)
+        return
     swaps = []
     stages = []
     try:
@@ -212,6 +265,7 @@ def write_live(
         vault.unchanged(home, draft.meta)
         need(vault.ledger(directory, home) == pending, "Pending journal changed.")
         storage.offline()
+        draft.check_dependencies(home)
         with closing(indexes.connect(home / HISTORY)) as db, db:
             db.execute("BEGIN IMMEDIATE")
             indexes.apply_rows(db, plan["changes"], draft.layouts, reverse=draft.reverse)
@@ -226,8 +280,10 @@ def write_live(
                     checksum(safe(stage, file=True)) == expected[n],
                     "Stage changed before replacement.",
                 )
+                draft.check_dependencies(home)
                 storage.replace(stage, dest)
             verify_written(home, thread, expected)
+            draft.check_dependencies(home)
             storage.offline()
         with closing(indexes.connect(home / HISTORY)) as db:
             indexes.check(db)
@@ -236,6 +292,7 @@ def write_live(
             )
         verify_written(home, thread, expected)
         storage.offline()
+        draft.check_dependencies(home)
         vault.update(directory, home, pending, final)
     finally:
         for stage in stages:
@@ -255,6 +312,7 @@ def publish(home: Path, directory: Path, tmp: Path, book: Json, draft: Draft) ->
     plan = draft.plan
     storage.offline()
     vault.unchanged(home, draft.meta)
+    draft.check_dependencies(home)
     need(vault.ledger(directory, home) == book, "Vault changed. Make a fresh plan.")
     raw_size = sum(row["size"] for row in draft.meta["files"].values())
     storage.reserve(directory.parent, (1 if draft.reverse else 2) * raw_size)
@@ -276,6 +334,7 @@ def publish(home: Path, directory: Path, tmp: Path, book: Json, draft: Draft) ->
         entry = {"action": plan["action"], "run": ref["run"]}
         pending = dict(book, pending=ref)
         storage.offline()
+        draft.check_dependencies(home)
         vault.update(directory, home, book, pending)
     final = dict(book, stacks=stacks, pending=None, history=book["history"] + [entry])
     try:
@@ -308,6 +367,7 @@ def run(
             tmp = Path(folder)
             draft = prepare(home, thread, directory, tmp, book, action, policy, depth)
             vault.unchanged(home, draft.meta)
+            draft.check_dependencies(home)
             report = summarize(draft, book, directory)
             if writing:
                 need(

@@ -13,13 +13,10 @@ STATE = "state_5.sqlite"
 DBS = (STATE, HISTORY, "turn_metadata_1.sqlite")
 SUFFIXES = ("", "-wal", "-shm", "-journal")
 DATABASE_FILES = {n + s for n in DBS for s in SUFFIXES} | {"session_index.jsonl"}
-SEGMENT = re.compile(
-    r"sessions/\d{4}/\d\d/\d\d/rollout-\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d-("
-    + ID
-    + r")(?:_("
-    + ID
-    + r"))?\.jsonl(?:\.zst)?"
+ROLLOUT = re.compile(
+    r"rollout-\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d-(" + ID + r")(?:_(" + ID + r"))?\.jsonl(?:\.zst)?"
 )
+SEGMENT = re.compile(r"sessions/\d{4}/\d\d/\d\d/" + ROLLOUT.pattern)
 # Exact client markers only. Every segment and the state row must match.
 VERSIONS = {
     "0.163.0-alpha.10.2",
@@ -44,6 +41,29 @@ def segments(files: Json) -> list[str]:
 
 def _raise(error: OSError) -> None:
     raise error
+
+
+def external_rollouts(home: Path, selected: set[str]) -> list[Path]:
+    """Maintenance only. Archived rollouts may be flat or nested."""
+    found = []
+    for name in ("sessions", "archived_sessions"):
+        root = safe(home / name)
+        if name == "archived_sessions" and not root.exists():
+            continue
+        need(root.is_dir(), "Cannot check session dependencies.")
+        for folder, directories, files in root.walk(on_error=_raise):
+            safe(folder)
+            for child in directories:
+                safe(folder / child)
+            for file in files:
+                if not file.lower().startswith("rollout-") or not file.lower().endswith(
+                    (".jsonl", ".jsonl.zst")
+                ):
+                    continue
+                path = folder / file
+                if path.relative_to(home).as_posix() not in selected:
+                    found.append(safe(path, file=True))
+    return sorted(found)
 
 
 def inventory(home: Path) -> tuple[dict[str, list[str]], list[str]]:

@@ -33,8 +33,12 @@ Check for verified status and no pending entry. If recovery itself stops, leave 
 
 ## Completed batches
 
+If another history now depends on the selected thread or one of its segments, both cleanup and rollback are blocked. This includes forks created after a cleanup. Preserve the parent, forks and vault together. Do not hide, rename or delete a dependent rollout to make a check pass.
+
 `batches` checks the stacked backup hashes and reports newest-first depths. Depth 1 means only the latest cleanup. Depth 2 undoes the two latest together. Rollback checks the old prefixes and can preserve later appends or new child segments. An incompatible edit is grounds to stop. Each confirmed rollback creates another backup and removes the selected entries from the active stack. It does not purge prior backup files or provide a redo command.
 
 ## When verification fails
+
+For a pending operation, recovery can restore a known fork boundary only when its exclusive ordinal and byte offset agree with the verified pre-operation history. If the original segments and the checkpointed history database already match their backups, the CLI can verify the original projection and finish the pending vault entry without rewriting the store. This path reports zero projection patches. A recovery that cannot verify the necessary state stops with the pending entry intact.
 
 Keep the client offline and retain the entire private vault, store, sidecars and staging files. Do not copy a backed-up shared SQLite database over a live one. This can lose unrelated sessions and newer work. Do not delete a WAL, SHM or rollback journal to force a plan through. Resolve the source of changes or inspect independent copies. There is no force option.

@@ -645,6 +645,231 @@ class StoreTest(unittest.TestCase):
         with self.assertRaisesRegex(Refusal, "Multiple children"):
             self.plan()
 
+    def fork_header(self, **references: object) -> bytes:
+        other = self.fixture.other
+        header = dict(
+            id=other,
+            session_id=other,
+            history_mode="paginated",
+            cli_version="0.180.0-alpha.5.1",
+            **references,
+        )
+        return storage.pack(dict(type="session_meta", payload=header)) + b"\n"
+
+    def test_external_fork_without_sql_column_blocks_both_policies(self) -> None:
+        link = self.fixture.reference()
+        child = self.fixture.unrelated
+        child.write_bytes(
+            self.fork_header(
+                forked_from_id=self.thread,
+                history_base=link,
+                forked_from_ordinal_exclusive=link["end_ordinal_exclusive"],
+            )
+        )
+        before = contents(self.home)
+        for policy in Policy:
+            with self.subTest(policy=policy), self.assertRaisesRegex(Refusal, "depends"):
+                self.plan(policy=policy)
+        status, message = self.invoke("plan", self.thread, "--vault", str(self.vault), "--json")
+        self.assertEqual(status, 1)
+        for secret in (self.thread, self.fixture.other, str(child), "confirmation"):
+            self.assertNotIn(secret, message)
+        self.assertFalse(self.vault.exists())
+        self.assertEqual(before, contents(self.home))
+        self.assertIn("stored_items", maintenance.diagnose(self.home, self.thread))
+
+    def test_external_segment_and_archived_compressed_fork(self) -> None:
+        archive = self.home / "archived_sessions"
+        archive.mkdir()
+        other = self.fixture.other
+        segment = self.fixture.header(other, uid(), None, 7)
+        raw = self.fork_header(
+            history_base={
+                "thread_id": self.fixture.keys[1],
+                "end_byte_offset": 5,
+                "end_ordinal_exclusive": 9,
+            }
+        )
+        segment.write_bytes(raw)
+        with self.assertRaisesRegex(Refusal, "depends"):
+            self.plan()
+        segment.unlink()
+        compressed = archive / (segment.name + ".zst")
+        z = zstandard.ZstdCompressor()
+        compressed.write_bytes(z.compress(raw[:15]) + z.compress(raw[15:]))
+        with self.assertRaisesRegex(Refusal, "depends"):
+            self.plan()
+        compressed.write_bytes(z.compress(self.fork_header() + b"not a JSON body\n"))
+        self.assertIn("confirmation", self.plan())
+        compressed.write_bytes(b"incomplete")
+        with self.assertRaisesRegex(Refusal, "header"):
+            self.plan()
+
+    def test_flat_archived_attached_fork_uses_earlier_cut(self) -> None:
+        link = self.fixture.reference()
+        self.fixture.append(5)
+        self.assertLess(link["end_byte_offset"], self.fixture.reference()["end_byte_offset"])
+        child = self.fixture.unrelated
+        archive = self.home / "archived_sessions" / child.name
+        archive.parent.mkdir()
+        child.rename(archive)
+        with closing(sqlite3.connect(self.home / STATE)) as db, db:
+            db.execute("ALTER TABLE threads ADD COLUMN attached_thread_parent_id TEXT")
+            db.execute(
+                "UPDATE threads SET archived=1,rollout_path=?,attached_thread_parent_id=? WHERE id=?",
+                (str(archive), self.thread, self.fixture.other),
+            )
+        with self.assertRaisesRegex(Refusal, "depends"):
+            self.plan()
+        archive.write_bytes(
+            self.fork_header(
+                forked_from_id=self.thread,
+                attached_thread=True,
+                history_base=link,
+                forked_from_ordinal_exclusive=link["end_ordinal_exclusive"],
+            )
+        )
+        with self.assertRaisesRegex(Refusal, "depends"):
+            self.plan()
+
+    def test_malformed_or_legacy_dependency_is_not_ignored(self) -> None:
+        cases: list[Json] = [
+            dict(forked_from_id=self.thread),
+            dict(forked_from=self.fixture.keys[-1]),
+            dict(history_base={"thread_id": self.thread}),
+            dict(history_base={"unknown": self.thread}),
+            dict(forked_from_id=[self.thread]),
+        ]
+        for refs in cases:
+            self.fixture.unrelated.write_bytes(self.fork_header(**refs))
+            with self.assertRaises(Refusal):
+                self.plan()
+
+    def test_new_fork_between_plan_and_apply(self) -> None:
+        code = self.plan()["confirmation"]
+        self.fixture.unrelated.write_bytes(self.fork_header(forked_from_id=self.thread))
+        before = contents(self.home)
+        with self.assertRaisesRegex(Refusal, "depends"):
+            maintenance.run(self.home, self.thread, self.vault, "clean", confirmation=code)
+        self.assertEqual(before, contents(self.home))
+        self.assertFalse(self.vault.exists())
+
+    def test_dependencies_checked_between_index_patch_and_file_swap(self) -> None:
+        apply_rows = indexes.apply_rows
+
+        def add_fork(db: sqlite3.Connection, *a: Any, **kw: Any) -> None:
+            apply_rows(db, *a, **kw)
+            if Path(db.execute("PRAGMA database_list").fetchone()[2]) == self.home / HISTORY:
+                self.fixture.unrelated.write_bytes(self.fork_header(forked_from_id=self.thread))
+
+        with (
+            patch.object(indexes, "apply_rows", add_fork),
+            self.assertRaisesRegex(Refusal, "interrupted"),
+        ):
+            self.execute()
+        self.assertTrue(vault.batches(self.vault, self.home, self.thread)["pending"])
+        for path in self.fixture.paths:
+            self.assertEqual(path.read_bytes(), self.initial[0][path.name])
+        self.assertEqual(observe(self.home)[1], self.initial[1])
+        before = contents(self.home)
+        recovered = self.execute("recover")
+        self.assertEqual(recovered["projection_patches"], 0)
+        self.assertEqual(contents(self.home), before)
+        self.assertFalse(vault.batches(self.vault, self.home, self.thread)["pending"])
+
+    def test_ignore_unrelated_jsonl_and_backups_but_require_registered_rollouts(self) -> None:
+        child = self.fixture.unrelated
+        notes = child.with_name("notes.jsonl")
+        notes.write_bytes(b"private\n")
+        child.with_suffix(".jsonl.bak").write_bytes(b"backup\n")
+        self.assertIn("confirmation", self.plan())
+        self.fixture.register(self.fixture.other, notes)
+        with self.assertRaisesRegex(Refusal, "dependencies"):
+            self.plan()
+
+    def test_state_only_change_before_swap_and_unverified_recovery(self) -> None:
+        apply_rows = indexes.apply_rows
+
+        def state_change(db: sqlite3.Connection, *a: Any, **kw: Any) -> None:
+            apply_rows(db, *a, **kw)
+            if Path(db.execute("PRAGMA database_list").fetchone()[2]) == self.home / HISTORY:
+                with closing(sqlite3.connect(self.home / STATE)) as state, state:
+                    state.execute("ALTER TABLE threads ADD COLUMN forked_from_id TEXT")
+                    state.execute(
+                        "UPDATE threads SET forked_from_id=? WHERE id=?",
+                        (self.thread, self.fixture.other),
+                    )
+
+        with (
+            patch.object(indexes, "apply_rows", state_change),
+            self.assertRaisesRegex(Refusal, "interrupted"),
+        ):
+            self.execute()
+        self.assertEqual(observe(self.home), self.initial)
+        self.assertEqual(self.plan("recover")["projection_patches"], 0)
+        with closing(sqlite3.connect(self.home / HISTORY)) as db, db:
+            db.execute("UPDATE thread_items SET created_at_ms=8 WHERE thread_id=?", (self.thread,))
+        with self.assertRaisesRegex(Refusal, "depends"):
+            self.plan("recover")
+        self.assertTrue(vault.batches(self.vault, self.home, self.thread)["pending"])
+
+    def test_state_sidecar_appears_before_final_journal_update(self) -> None:
+        verify = maintenance.verify_written
+        calls = 0
+
+        def late(*args: Any) -> None:
+            nonlocal calls
+            verify(*args)
+            calls += 1
+            if calls == 2:
+                (self.home / (STATE + "-wal")).touch()
+
+        with (
+            patch.object(maintenance, "verify_written", late),
+            self.assertRaisesRegex(Refusal, "interrupted"),
+        ):
+            self.execute()
+        self.assertEqual(calls, 2)
+        self.assertTrue(vault.batches(self.vault, self.home, self.thread)["pending"])
+
+    def test_new_fork_after_clean_blocks_rollback(self) -> None:
+        self.execute()
+        code = self.plan("rollback")["confirmation"]
+        self.fixture.unrelated.write_bytes(
+            self.fork_header(forked_from_id=self.thread, history_base=self.fixture.reference())
+        )
+        before = contents(self.root)
+        with self.assertRaisesRegex(Refusal, "depends"):
+            self.plan("rollback")
+        with self.assertRaisesRegex(Refusal, "depends"):
+            maintenance.run(self.home, self.thread, self.vault, "rollback", confirmation=code)
+        self.assertEqual(contents(self.root), before)
+
+    def test_recovery_requires_exact_restored_fork_boundary(self) -> None:
+        original = self.fixture.reference()
+        update = vault.update
+
+        def fail(path: Path, home: Path, old: Json, new: Json) -> None:
+            if old["pending"] and not new["pending"]:
+                raise OSError("injected")
+            update(path, home, old, new)
+
+        with patch.object(vault, "update", fail), self.assertRaisesRegex(Refusal, "interrupted"):
+            self.execute()
+        changed = self.fixture.reference()
+        self.assertNotEqual(original["end_byte_offset"], changed["end_byte_offset"])
+        child = self.fixture.unrelated
+        for link in (changed, dict(original, end_ordinal_exclusive=True)):
+            child.write_bytes(self.fork_header(forked_from_id=self.thread, history_base=link))
+            with self.assertRaisesRegex(Refusal, "depends"):
+                self.plan("recover")
+        body = self.fork_header(forked_from_id=self.thread, history_base=original)
+        child.write_bytes(body)
+        self.execute("recover")
+        self.assertEqual(child.read_bytes(), body)
+        self.assertEqual(self.fixture.reference(), original)
+        self.assertEqual(observe(self.home)[1], self.initial[1])
+
     def test_stale_plan_and_no_space(self) -> None:
         code = self.plan()["confirmation"]
         self.fixture.append(8)
