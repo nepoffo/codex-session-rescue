@@ -1,8 +1,10 @@
-# Codex plugin · v0.2.0-beta.1
+# ThreadBuoy for Codex
 
 [中文](plugin.zh-CN.md) · [Standalone CLI](../README_EN.md) · [Storage support](architecture.md)
 
-Use a new chat to inspect a session that has become difficult to open. The plugin runs a local STDIO server. It offers three read-only tools. All changes remain a separate, user-operated CLI workflow.
+If a long session is hard to open, start a new chat to find it and compare cleanup options. The plugin runs a local STDIO server with three read-only tools. To make changes, close the client and use the standalone CLI.
+
+The current source lists **ThreadBuoy for Codex** in **ThreadBuoy Local**. The published `v0.2.0-beta.1` release still lists **Codex Session Rescue** in **Session Rescue Local**. The plugin and marketplace IDs are unchanged. Existing users can keep their installation.
 
 **Titles are on by default.** The host and model receive shortened titles for the current page, row numbers, internal aliases and aggregate statistics. Titles may include opening message text or personal information. The assistant uses stable aliases across turns and shows titles and numbers in the chat table. The host may send these results to a remote model. The server never reconstructs a title from a conversation or sends full session IDs, environment values, attachments or confirmation codes. Use the standalone CLI to keep all results local.
 

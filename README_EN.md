@@ -1,8 +1,10 @@
-# Codex Session Rescue
+# ThreadBuoy
 
 [简体中文](README.md) | **English**
 
-When a long conversation becomes hard to open, use the **Codex plugin** in a fresh chat to find large sessions and compare two cleanup options. The **offline CLI** rehearses changes on copies and checks SQLite indexes before a confirmed write. It preserves the session ID, text and message order, and supports rollback by batch.
+**Remove the media you no longer need. Keep the conversations you care about.**
+
+When a long conversation becomes hard to open, use **ThreadBuoy for Codex** in a fresh chat to find large sessions and compare two cleanup options. The **offline CLI** rehearses changes on copies and checks SQLite indexes before a confirmed write. It preserves the session ID, text and message order, and supports rollback by batch.
 
 [Windows setup](docs/windows.md#windows-x64-setup) · [Plugin guide](docs/plugin.md) · [Storage support](docs/architecture.md) · [Privacy](docs/privacy.md#privacy) · [Changelog](CHANGELOG.md)
 

@@ -1,7 +1,7 @@
 {
   "name": "session-rescue-local",
   "interface": {
-    "displayName": "Session Rescue Local"
+    "displayName": "ThreadBuoy Local"
   },
   "plugins": [
     {

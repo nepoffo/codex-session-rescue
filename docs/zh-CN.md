@@ -1,4 +1,4 @@
-# Codex Session Rescue 使用指南
+# ThreadBuoy 使用指南
 
 [中文首页](../README.md) · [English](../README_EN.md) · [存储结构与兼容范围（英文）](architecture.md) · [恢复细节（英文）](recovery.md)
 
@@ -8,7 +8,7 @@
 
 ## 安装与体验
 
-Windows x64 可直接使用[一键安装程序](windows.md)。安装后在新终端把下文的 `$Rescue` 设为 `codex-session-rescue`，无需创建虚拟环境。以下命令用于从源码安装或运行合成演示。
+Windows x64 可直接使用[一键安装程序](windows.md)，无需创建虚拟环境。更名后命令不变，安装后在新终端中仍用 `$Rescue = 'codex-session-rescue'`。以下命令用于从源码安装或运行合成演示。
 
 需要 Python 3.13 或更新版本以及兼容的 zstandard。在源码根目录用 PowerShell 运行以下命令。
 

@@ -1,5 +1,11 @@
 # 更新记录 · Changelog
 
+## 未发布 · Unreleased
+
+Codex Session Rescue 更名为 **ThreadBuoy**，插件显示为 **ThreadBuoy for Codex**。原有命令、插件 ID 和安装目录不变。已发布的安装包仍使用原名，无需重装。
+
+Codex Session Rescue is now **ThreadBuoy**. The plugin appears as **ThreadBuoy for Codex**. Commands, plugin IDs and installation paths stay the same. Published installers retain the original name. No reinstall is needed.
+
 ## v0.2.0-beta.1
 
 **预发布版** · 插件与 MCP 服务 `0.2.0-beta.1` · Python 包与 CLI `0.2.0b1`

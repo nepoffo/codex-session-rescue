@@ -1,8 +1,10 @@
-# Codex Session Rescue
+# ThreadBuoy
 
 **简体中文** | [English](README_EN.md)
 
-旧对话太长，连打开都费劲？在新对话里用 **Codex 插件** 找出占用最大的会话，比较保留和移除用户附件的影响。需要清理时，用 **离线命令行工具** 在副本上预演，确认后再写入。清理保留原会话 ID、文字消息和顺序，支持按批次回滚。
+**清理不再需要的媒体，保留不想失去的对话。**
+
+旧对话太长，连打开都费劲？在新对话里用 **ThreadBuoy for Codex** 找出占用最大的会话，比较保留和移除用户附件的影响。需要清理时，用**离线命令行工具**在副本上预演，确认后再写入。清理保留原会话 ID、文字消息和顺序，支持按批次回滚。
 
 [Windows 安装](docs/windows.md) · [插件用法](docs/plugin.zh-CN.md) · [离线 CLI](docs/zh-CN.md) · [隐私](docs/privacy.md) · [更新记录](CHANGELOG.md)
 

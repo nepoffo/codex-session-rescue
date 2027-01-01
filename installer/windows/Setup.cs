@@ -7,8 +7,8 @@ using System.Reflection;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
-[assembly: AssemblyTitle("Codex Session Rescue Setup")]
-[assembly: AssemblyProduct("Codex Session Rescue")]
+[assembly: AssemblyTitle("ThreadBuoy Setup")]
+[assembly: AssemblyProduct("ThreadBuoy")]
 [assembly: AssemblyVersion("0.2.0.1")]
 [assembly: AssemblyFileVersion("0.2.0.1")]
 [assembly: AssemblyInformationalVersion("0.2.0-beta.1")]
@@ -30,7 +30,7 @@ internal sealed class Setup : Form
 
     private Setup()
     {
-        Text = "Codex Session Rescue " + Application.ProductVersion.Replace("-beta.", " Beta ");
+        Text = Application.ProductName + " " + Application.ProductVersion.Replace("-beta.", " Beta ");
         StartPosition = FormStartPosition.CenterScreen;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;

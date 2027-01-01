@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "codex-session-rescue"
 version = "0.2.0b1"
-description = "Local diagnostics and reversible media cleanup for paginated Codex sessions"
+description = "ThreadBuoy provides local diagnostics and reversible media cleanup for paginated Codex sessions"
 requires-python = ">=3.13"
 readme = "README.md"
 license = "MIT"
