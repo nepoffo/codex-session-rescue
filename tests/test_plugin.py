@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import sqlite3
 import subprocess
@@ -146,11 +147,23 @@ class PluginTest(unittest.TestCase):
         base, _, beta = version.partition("b")
         product = f"{base}-beta.{beta}" if beta else base
         self.assertEqual(mcp.VERSION, product)
+        # PE revisions advance independently from the Python prerelease number.
+        published_beta = (0, 2, 0, 1)
+        numeric_versions: list[tuple[int, ...]] = []
         for source in ("Setup.cs", "Launcher.cs"):
             with self.subTest(source=source):
                 code = (ROOT / "installer" / "windows" / source).read_text(encoding="utf-8")
                 self.assertIn(f'AssemblyInformationalVersion("{product}")', code)
-                self.assertIn(f'AssemblyFileVersion("{base}.{beta or "0"}")', code)
+                for field in ("AssemblyVersion", "AssemblyFileVersion"):
+                    values = re.findall(
+                        rf'\[assembly: {field}\("([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+)"\)\]', code
+                    )
+                    self.assertEqual(len(values), 1)
+                    numeric = tuple(map(int, values[0].split(".")))
+                    self.assertEqual(numeric[:3], tuple(map(int, base.split("."))))
+                    self.assertGreater(numeric, published_beta)
+                    numeric_versions.append(numeric)
+        self.assertEqual(len(set(numeric_versions)), 1)
 
     def test_host_contract_and_previews(self) -> None:
         before = snapshot(self.home)
