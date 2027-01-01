@@ -10,7 +10,7 @@ Look for **ThreadBuoy for Codex** in **ThreadBuoy Local**. Upgrading from the be
 
 ## Windows x64 setup
 
-Follow [Windows setup](windows.md#windows-x64-setup) to check the source and checksum. Close Codex, run `SessionRescueSetup.exe`, confirm the data directory and choose **Install / Update**. Restart Codex and skip to [choosing a session](#choose-by-number-in-chat).
+Follow [Windows setup](windows.md#windows-x64-setup) to check the source and checksum. Close Codex, run `ThreadBuoySetup.exe`, confirm the data directory and choose **Install / Update**. Restart Codex and skip to [choosing a session](#choose-by-number-in-chat).
 
 ## 1. Install from the current source
 

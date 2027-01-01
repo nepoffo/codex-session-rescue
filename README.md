@@ -7,7 +7,7 @@
 
 **简体中文** | [English](README_EN.md)
 
-**[下载 ThreadBuoy v0.2.0](https://github.com/nepoffo/threadbuoy/releases/download/v0.2.0/SessionRescueSetup.exe)**（Windows x64，未签名） · [SHA-256 校验清单](https://github.com/nepoffo/threadbuoy/releases/download/v0.2.0/SHA256SUMS.txt)
+**[下载 ThreadBuoy v0.2.0](https://github.com/nepoffo/threadbuoy/releases/download/v0.2.0/ThreadBuoySetup.exe)**（Windows x64，未签名） · [SHA-256 校验清单](https://github.com/nepoffo/threadbuoy/releases/download/v0.2.0/SHA256SUMS.txt)
 
 **清理不再需要的媒体，保留不想失去的对话。**
 
@@ -30,17 +30,17 @@ ThreadBuoy 原名 Codex Session Rescue。已通过 Windows 安装包安装 Beta 
 ### 能工智人版
 
 1. 确认已安装 .NET Framework 4.8，且 Codex 支持本地插件。安装包内置 Python 和压缩依赖。
-2. 在 [v0.2.0 发布页](https://github.com/nepoffo/threadbuoy/releases/tag/v0.2.0)的 **Assets** 下下载 `SessionRescueSetup.exe` 和 `SHA256SUMS.txt`，放进同一文件夹。
+2. 在 [v0.2.0 发布页](https://github.com/nepoffo/threadbuoy/releases/tag/v0.2.0)的 **Assets** 下下载 `ThreadBuoySetup.exe` 和 `SHA256SUMS.txt`，放进同一文件夹。
 3. 在该文件夹打开 PowerShell，运行下面两行命令。安装包未签名，请确认下载来源。两行哈希值应完全一致，缺失或不一致时请停止安装。
 
 ```powershell
-(Get-FileHash -Algorithm SHA256 -LiteralPath .\SessionRescueSetup.exe).Hash.ToLowerInvariant()
-Get-Content -LiteralPath .\SHA256SUMS.txt | Select-String '  SessionRescueSetup\.exe$'
+(Get-FileHash -Algorithm SHA256 -LiteralPath .\ThreadBuoySetup.exe).Hash.ToLowerInvariant()
+Get-Content -LiteralPath .\SHA256SUMS.txt | Select-String '  ThreadBuoySetup\.exe$'
 ```
 
 ### 最后一步，两位都要动手
 
-保存工作并完全退出 Codex，双击 `SessionRescueSetup.exe`，确认数据目录直接包含 `sessions` 文件夹，点击「一键安装 / 更新」。完成后重新打开 Codex。需要看图操作或卸载时，参阅 [Windows 图文教程](docs/windows.md)。
+保存工作并完全退出 Codex，双击 `ThreadBuoySetup.exe`，确认数据目录直接包含 `sessions` 文件夹，点击「一键安装 / 更新」。完成后重新打开 Codex。需要看图操作或卸载时，参阅 [Windows 图文教程](docs/windows.md)。
 
 ## 在新对话里预览
 

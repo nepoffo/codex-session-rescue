@@ -7,7 +7,7 @@
 
 [简体中文](README.md) | **English**
 
-**[Download ThreadBuoy v0.2.0](https://github.com/nepoffo/threadbuoy/releases/download/v0.2.0/SessionRescueSetup.exe)** (Windows x64, unsigned) · [SHA-256 checksums](https://github.com/nepoffo/threadbuoy/releases/download/v0.2.0/SHA256SUMS.txt)
+**[Download ThreadBuoy v0.2.0](https://github.com/nepoffo/threadbuoy/releases/download/v0.2.0/ThreadBuoySetup.exe)** (Windows x64, unsigned) · [SHA-256 checksums](https://github.com/nepoffo/threadbuoy/releases/download/v0.2.0/SHA256SUMS.txt)
 
 **Remove the media you no longer need. Keep the conversations you care about.**
 
@@ -28,17 +28,17 @@ Send Codex [this link](docs/windows.md#windows-x64-setup) and ask it to help you
 ### Artisanal intelligence
 
 1. Check that you have .NET Framework 4.8 and a Codex client with local plugin support. Setup includes Python and compression support.
-2. Under **Assets** on the [v0.2.0 release page](https://github.com/nepoffo/threadbuoy/releases/tag/v0.2.0), download `SessionRescueSetup.exe` and `SHA256SUMS.txt` to the same folder.
+2. Under **Assets** on the [v0.2.0 release page](https://github.com/nepoffo/threadbuoy/releases/tag/v0.2.0), download `ThreadBuoySetup.exe` and `SHA256SUMS.txt` to the same folder.
 3. Open PowerShell in that folder and run both commands below. The installer is unsigned. Verify the download source and stop if either hash is missing or the two hashes differ.
 
 ```powershell
-(Get-FileHash -Algorithm SHA256 -LiteralPath .\SessionRescueSetup.exe).Hash.ToLowerInvariant()
-Get-Content -LiteralPath .\SHA256SUMS.txt | Select-String '  SessionRescueSetup\.exe$'
+(Get-FileHash -Algorithm SHA256 -LiteralPath .\ThreadBuoySetup.exe).Hash.ToLowerInvariant()
+Get-Content -LiteralPath .\SHA256SUMS.txt | Select-String '  ThreadBuoySetup\.exe$'
 ```
 
 ### One last step for both
 
-Save your work, fully exit Codex and run `SessionRescueSetup.exe`. Confirm the data directory directly containing `sessions`, choose **Install / Update** and reopen Codex. See the [illustrated Windows guide](docs/windows.md#windows-x64-setup) for setup and removal.
+Save your work, fully exit Codex and run `ThreadBuoySetup.exe`. Confirm the data directory directly containing `sessions`, choose **Install / Update** and reopen Codex. See the [illustrated Windows guide](docs/windows.md#windows-x64-setup) for setup and removal.
 
 ## Preview in a new chat
 

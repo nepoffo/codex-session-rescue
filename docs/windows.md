@@ -4,11 +4,11 @@
 
 需要 Windows 10/11 x64、.NET Framework 4.8 和支持本地插件命令的 Codex 客户端。安装程序内置 Python 和 zstandard，无需管理员权限、系统 Python 或在线下载依赖。
 
-**安装包未签名。** 从本仓库的 **Releases → v0.2.0 → Assets** 下载 `SessionRescueSetup.exe` 和 `SHA256SUMS.txt`，放在同一目录中。在该目录打开 PowerShell，运行下列命令，核对两行哈希值是否一致。也可以使用单独的 `SessionRescueSetup.exe.sha256`。校验值只能检查文件是否一致，请另行确认下载来源。若结果为空、不匹配或来源不明，请停止安装。保留 Windows 的安全防护。
+**安装包未签名。** 从本仓库的 **Releases → v0.2.0 → Assets** 下载 `ThreadBuoySetup.exe` 和 `SHA256SUMS.txt`，放在同一目录中。在该目录打开 PowerShell，运行下列命令，核对两行哈希值是否一致。也可以使用单独的 `ThreadBuoySetup.exe.sha256`。校验值只能检查文件是否一致，请另行确认下载来源。若结果为空、不匹配或来源不明，请停止安装。保留 Windows 的安全防护。
 
 ```powershell
-(Get-FileHash -Algorithm SHA256 -LiteralPath .\SessionRescueSetup.exe).Hash.ToLowerInvariant()
-Get-Content -LiteralPath .\SHA256SUMS.txt | Select-String '  SessionRescueSetup\.exe$'
+(Get-FileHash -Algorithm SHA256 -LiteralPath .\ThreadBuoySetup.exe).Hash.ToLowerInvariant()
+Get-Content -LiteralPath .\SHA256SUMS.txt | Select-String '  ThreadBuoySetup\.exe$'
 ```
 
 ![中文安装窗口，示例路径用于演示](assets/windows-zh.png)
@@ -44,11 +44,11 @@ Get-Content -LiteralPath .\SHA256SUMS.txt | Select-String '  SessionRescueSetup\
 
 Use Windows 10/11 x64 with .NET Framework 4.8 and Codex CLI support for local marketplaces.
 
-**The installer is unsigned.** Download `SessionRescueSetup.exe` and `SHA256SUMS.txt` from this repository under **Releases → v0.2.0 → Assets**. In PowerShell, run these commands in the download directory and compare the two hashes. A separate `SessionRescueSetup.exe.sha256` is also available. A checksum only verifies file integrity. Verify the source independently. Stop if the result is missing, the hashes differ or the source is uncertain. Keep Windows protections enabled.
+**The installer is unsigned.** Download `ThreadBuoySetup.exe` and `SHA256SUMS.txt` from this repository under **Releases → v0.2.0 → Assets**. In PowerShell, run these commands in the download directory and compare the two hashes. A separate `ThreadBuoySetup.exe.sha256` is also available. A checksum only verifies file integrity. Verify the source independently. Stop if the result is missing, the hashes differ or the source is uncertain. Keep Windows protections enabled.
 
 ```powershell
-(Get-FileHash -Algorithm SHA256 -LiteralPath .\SessionRescueSetup.exe).Hash.ToLowerInvariant()
-Get-Content -LiteralPath .\SHA256SUMS.txt | Select-String '  SessionRescueSetup\.exe$'
+(Get-FileHash -Algorithm SHA256 -LiteralPath .\ThreadBuoySetup.exe).Hash.ToLowerInvariant()
+Get-Content -LiteralPath .\SHA256SUMS.txt | Select-String '  ThreadBuoySetup\.exe$'
 ```
 
 ![English setup window with an example data directory](assets/windows-en.png)
@@ -78,7 +78,7 @@ The installer uses `%LOCALAPPDATA%\CodexSessionRescue`, adds its `bin` directory
 Use Python 3.13+ and the x64 .NET Framework C# compiler on Windows. From the source root run
 
 ```powershell
-python -I -B installer/windows/build.py --cache .\build\deps --out .\dist\SessionRescueSetup.exe
+python -I -B installer/windows/build.py --cache .\build\deps --out .\dist\ThreadBuoySetup.exe
 ```
 
 The builder obtains the [CPython 3.13.17 embeddable x64 distribution](https://www.python.org/downloads/release/python-31317/) and the [zstandard 0.24.0 CPython 3.13 x64 wheel](https://pypi.org/project/zstandard/0.24.0/#files). It checks pinned SHA-256 digests before extraction. Both artifacts may be placed in the cache ahead of time. Add `--offline` to prohibit downloads. Supply a fresh destination file on each build. The compiled setup embeds a ZIP of the application, launchers, runtime, licenses and local marketplace. No checkout, developer profile or virtual environment is bundled.
