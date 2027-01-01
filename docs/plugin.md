@@ -4,7 +4,7 @@
 
 If a long session is hard to open, start a new chat to find it and compare cleanup options. The plugin runs a local STDIO server with three read-only tools. To make changes, close the client and use the standalone CLI.
 
-The current source lists **ThreadBuoy for Codex** in **ThreadBuoy Local**. The published `v0.2.0-beta.1` release still lists **Codex Session Rescue** in **Session Rescue Local**. The plugin and marketplace IDs are unchanged. Existing users can keep their installation.
+Look for **ThreadBuoy for Codex** in **ThreadBuoy Local**. Upgrading from the beta changes the old **Codex Session Rescue** display name and keeps the same plugin and marketplace IDs.
 
 **Titles are on by default.** The host and model receive shortened titles for the current page, row numbers, internal aliases and aggregate statistics. Titles may include opening message text or personal information. The assistant uses stable aliases across turns and shows titles and numbers in the chat table. The host may send these results to a remote model. The server never reconstructs a title from a conversation or sends full session IDs, environment values, attachments or confirmation codes. Use the standalone CLI to keep all results local.
 
@@ -14,7 +14,7 @@ Follow [Windows setup](windows.md#windows-x64-setup) to check the source and che
 
 ## 1. Install from the current source
 
-Use a trusted checkout or extracted source distribution that includes `.agents/plugins/marketplace.json` and `plugins/codex-session-rescue/`. The plugin manifest and MCP server use `0.2.0-beta.1`. The Python package and CLI use `0.2.0b1`. The wheel provides all three console commands. Local plugin registration also requires the marketplace files from the source distribution.
+Use a trusted checkout or extracted source distribution that includes `.agents/plugins/marketplace.json` and `plugins/codex-session-rescue/`. The plugin manifest, MCP server, Python package and CLI all use version `0.2.0`. The wheel provides all three console commands. Local plugin registration also requires the marketplace files from the source distribution.
 
 Use Python 3.13+ in PowerShell at the source root. Keep the environment and repository in a stable location. A fresh environment helps prevent conflicts with older launchers.
 

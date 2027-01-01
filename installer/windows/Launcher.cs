@@ -8,7 +8,7 @@ using System.Text;
 [assembly: AssemblyProduct("ThreadBuoy")]
 [assembly: AssemblyVersion("0.2.0.2")]
 [assembly: AssemblyFileVersion("0.2.0.2")]
-[assembly: AssemblyInformationalVersion("0.2.0-beta.1")]
+[assembly: AssemblyInformationalVersion("0.2.0")]
 
 // Console launcher. Keep the bundled Python directory off the user's PATH.
 internal static class Launcher
