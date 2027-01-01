@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from .discovery import HISTORY, STATE, VERSIONS
-from .media import Counts, Policy, strip_view
+from .media import Counts, Policy, inline_image_refs, strip_view
 from .segments import Layout, item_digest, same_history, text_id
 from .storage import Refusal, copy_file, need, pack, parse, safe
 
@@ -186,7 +186,9 @@ def rows(db: sqlite3.Connection, key: str, table: str, fields: str) -> list[tupl
     ).fetchall()
 
 
-def identify(db: sqlite3.Connection, layouts: list[Layout]) -> None:
+def identify(
+    db: sqlite3.Connection, layouts: list[Layout], *, compare_images: bool = False
+) -> None:
     schema(db)
     for lay in layouts:
         key, start = lay.key, lay.start
@@ -253,6 +255,11 @@ def identify(db: sqlite3.Connection, layouts: list[Layout]) -> None:
             )
             if kind in ("agentMessage", "userMessage", "UserMessage", "AgentMessage"):
                 need(event[4] == text_id(obj), "Message text differs from the projection.")
+            if compare_images and kind in ("userMessage", "UserMessage"):
+                need(
+                    lay.inline_images.get(n - start, ()) == inline_image_refs(obj),
+                    "Inline images differ from the projection.",
+                )
 
 
 def patches(
@@ -263,7 +270,9 @@ def patches(
     restore: Restore,
     counts: Counts,
 ) -> Changes:
-    identify(db, before)
+    # Inline image matching gates removal only. Rollback still requires the
+    # exact saved prefixes and item JSON in the restoration plan.
+    identify(db, before, compare_images=policy == Policy.USER)
     same_history(before, after)
     changes: Changes = []
     required = set(restore)

@@ -116,6 +116,7 @@ class Layout:
     inherited_end: int | None = None
     parent_thread: str | None = None
     extensions: dict[int, tuple[str, str]] = field(default_factory=dict)
+    inline_images: dict[int, tuple[tuple[int, str], ...]] = field(default_factory=dict)
 
     @property
     def size(self) -> int:
@@ -160,6 +161,9 @@ def record(row: Json, lay: Layout, i: int) -> None:
         event = (p["type"], p.get("turn_id"), item.get("id"), tag, info)
         lay.events[i] = event
         identity.append(event)
+        if tag in ("UserMessage", "userMessage") and p["type"] == "item_completed":
+            if refs := media.inline_image_refs(item):
+                lay.inline_images[i] = refs
         if tag == "Extension":
             projected = {"image_gen.generation": "imageGeneration", "web.search": "webSearch"}.get(
                 item.get("kind", "")

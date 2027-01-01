@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import base64
+import binascii
 import re
 from collections import Counter
 from enum import StrEnum
 
-from .storage import Json, Refusal, need, pack
+from .storage import Json, Refusal, digest, need, pack
 
 type Counts = Counter[str]
 
@@ -21,6 +23,7 @@ INLINE = {"input_audio": "audio", "input_image": "image"}
 LOCAL = {"localImage", "local_image", "local_audio", "localAudio", "image", "audio"}
 DATA = re.compile(r"data:(image|audio)/[a-zA-Z0-9.+-]+;base64,([a-zA-Z0-9+/]+={0,2})")
 PLACEHOLDER = "[media omitted]"
+DETAILS = (None, "auto", "low", "high", "original")
 
 
 def category(item: Json) -> str:
@@ -90,7 +93,7 @@ def strip_item(item: Json, metadata: Json | None, policy: Policy, counts: Counts
         need(
             recognized(part)
             and set(part) <= {"type", medium + "_url", "detail"}
-            and part.get("detail") in (None, "auto", "low", "high", "original"),
+            and part.get("detail") in DETAILS,
             "Unrecognized media fields or external URL. Refusing to discard data.",
         )
         counts[owner + "_" + medium] += 1
@@ -120,22 +123,96 @@ def strip_item(item: Json, metadata: Json | None, policy: Policy, counts: Counts
     item["output" if owner == "tool" else "content"] = kept
 
 
+def _check_inline_image(url: object) -> None:
+    """Validate an embedded user-view image without opening a URL or decoding pixels."""
+    match = DATA.fullmatch(url) if isinstance(url, str) else None
+    if not match or match[1] != "image":
+        raise Refusal("Invalid inline image URL.")
+    try:
+        data = base64.b64decode(match[2], validate=True)
+    except binascii.Error:
+        raise Refusal("Invalid inline image encoding.") from None
+    need(
+        data and base64.b64encode(data).decode("ascii") == match[2],
+        "Invalid inline image encoding.",
+    )
+    if match[0].startswith("data:image/png;"):
+        # Check framing and CRCs, including the terminating chunk. Never inflate IDAT.
+        need(data.startswith(b"\x89PNG\r\n\x1a\n"), "Invalid inline PNG.")
+        pos = 8
+        pixels = False
+        while pos + 12 <= len(data):
+            size = int.from_bytes(data[pos : pos + 4], "big")
+            end = pos + 8 + size
+            kind = data[pos + 4 : pos + 8]
+            need(
+                end + 4 <= len(data)
+                and binascii.crc32(memoryview(data)[pos + 4 : end])
+                == int.from_bytes(data[end : end + 4], "big"),
+                "Damaged inline PNG chunk.",
+            )
+            if pos == 8:
+                need(kind == b"IHDR" and size == 13, "Invalid inline PNG header.")
+            if kind == b"IDAT" and size:
+                pixels = True
+            if kind == b"IEND":
+                need(size == 0 and end + 4 == len(data) and pixels, "Invalid inline PNG end.")
+                return
+            pos = end + 4
+        raise Refusal("Incomplete inline PNG.")
+
+
+def inline_image_refs(item: Json) -> tuple[tuple[int, str], ...]:
+    """Compare ordered image references across the event and projected spellings."""
+    return tuple(
+        (i, digest(pack([part.get("image_url", part.get("url")), part.get("detail")])))
+        for i, part in enumerate(item.get("content", []))
+        if part.get("type") == "image" and ("image_url" in part or "url" in part)
+    )
+
+
 def strip_view(item: Json, policy: Policy, counts: Counts) -> None:
     if policy != Policy.USER or item["type"] not in ("UserMessage", "userMessage"):
         return
+    if "content" not in item:
+        need(
+            isinstance(item.get("text"), str)
+            and not any(
+                key in item
+                for key in (
+                    "images",
+                    "image_url",
+                    "attachments",
+                    "audio",
+                    "local_images",
+                    "localImages",
+                )
+            ),
+            "Unsupported user view without content.",
+        )
+        return
+    need(isinstance(item["content"], list), "Invalid user view content.")
     kept = []
     for part in item["content"]:
         if part["type"] not in LOCAL:
             need(part["type"] not in INLINE, "Unsupported attachment in the user view.")
             kept.append(part)
             continue
+        # Only image parts can use the rollout's image_url spelling. Its
+        # projection uses url. One locator and optional detail are unambiguous.
+        fields = {"path", "url", "image_url"} if part["type"] == "image" else {"path", "url"}
+        locators = fields.intersection(part)
         need(
-            set(part) <= {"type", "path", "url", "detail"}
-            and len({"path", "url"} & set(part)) == 1
-            and any(isinstance(part.get(k), str) for k in ("path", "url"))
-            and part.get("detail") in (None, "auto", "low", "high", "original"),
+            len(locators) == 1
+            and part.keys() <= fields | {"type", "detail"}
+            and part.get("detail") in DETAILS,
             "Unsupported attachment metadata.",
         )
+        field = next(iter(locators))
+        value = part[field]
+        need(isinstance(value, str) and value.strip(), "Invalid attachment location.")
+        if part["type"] == "image" and field != "path":
+            _check_inline_image(value)
         counts["attachment_refs"] += 1
     need(kept or not item["content"], "Attachment-only user view cannot be rewritten.")
     item["content"] = kept
