@@ -381,6 +381,222 @@ class InstallerTest(unittest.TestCase):
         self.assertEqual((self.root / setup.RECEIPT).read_bytes(), receipt)
         self.assertEqual(self.host.status(), setup.Registration(True, True, True))
 
+    def test_invalid_add_responses_still_verify_recovery(self) -> None:
+        self.manage()
+        initial = (self.root / setup.RECEIPT).read_bytes()
+        before = setup.inventory(self.root)
+        original = self.host.command
+
+        def bad_add(*args: str) -> storage.Json:
+            if args == ("add", setup.PLUGIN):
+                return setup.Codex.command(self.host, *args)
+            return original(*args)
+
+        for output in (b"", b"{", b"\x80", b"[]"):
+            with (
+                self.subTest(output=output),
+                patch.object(self.host, "command", side_effect=bad_add),
+                patch.object(setup.subprocess, "CREATE_NO_WINDOW", 0, create=True),
+                patch.object(setup.subprocess, "run") as run,
+            ):
+                run.return_value.returncode = 0
+                run.return_value.stdout = output
+                with self.assertRaisesRegex(storage.Refusal, "JSON"):
+                    self.manage()
+                self.assertEqual(run.call_count, 2)
+                self.assertEqual((self.root / setup.RECEIPT).read_bytes(), initial)
+                self.assertEqual(setup.inventory(self.root), before)
+                self.assertFalse((self.root / setup.TRANSACTION).exists())
+        self.manage()
+        self.manage(True)
+
+    def test_invalid_list_response_cannot_prove_restoration(self) -> None:
+        self.manage()
+        original = self.host.command
+        attempts = 0
+
+        def broken(*args: str) -> storage.Json:
+            nonlocal attempts
+            if args == ("add", setup.PLUGIN):
+                attempts += 1
+                raise storage.Refusal("simulated failure")
+            if attempts == 2 and args[0] == "list":
+                return setup.Codex.command(self.host, *args)
+            return original(*args)
+
+        with (
+            patch.object(self.host, "command", side_effect=broken),
+            patch.object(setup.subprocess, "CREATE_NO_WINDOW", 0, create=True),
+            patch.object(setup.subprocess, "run") as run,
+        ):
+            run.return_value.returncode = 0
+            run.return_value.stdout = b"\x80"
+            with self.assertRaisesRegex(storage.Refusal, "JSON"):
+                self.manage()
+        self.assertTrue((self.root / setup.TRANSACTION).is_dir())
+
+    def test_persistent_registration_failure_restored_update_can_retry(self) -> None:
+        self.manage()
+        receipt = (self.root / setup.RECEIPT).read_bytes()
+        files = setup.inventory(self.root)
+        values = dict(self.settings.values)
+        before = self.host.status()
+        self.home = self.root.parent / "new store"
+        (self.home / "sessions").mkdir(parents=True)
+        for part in setup.PARTS:
+            (self.payload / part / "synthetic").write_bytes(b"new")
+        self.seal()
+        original = self.host.command
+        attempted = []
+
+        def fail_add(*args: str) -> storage.Json:
+            if args == ("add", setup.PLUGIN):
+                attempted.append((self.root / "runtime/synthetic").read_bytes())
+                self.host.fail = True
+            return original(*args)
+
+        with (
+            patch.object(self.host, "command", side_effect=fail_add),
+            self.assertRaisesRegex(storage.Refusal, "simulated failure"),
+        ):
+            self.manage()
+        self.assertEqual(attempted, [b"new", b"old"])
+        self.assertEqual(receipt, (self.root / setup.RECEIPT).read_bytes())
+        self.assertEqual(files, setup.inventory(self.root))
+        self.assertEqual(self.host.status(), before)
+        self.assertEqual(values, self.settings.values)
+        self.assertEqual(self.sample.read_bytes(), b"unchanged")
+        self.assertFalse((self.root / setup.TRANSACTION).exists())
+        self.manage()
+        self.assertEqual((self.root / "runtime/synthetic").read_bytes(), b"new")
+        self.manage(True)
+        self.assertEqual(self.settings.values, self.initial)
+
+    def test_reported_failure_after_successful_restore_can_uninstall(self) -> None:
+        self.manage()
+        original = self.host.command
+        cache = (
+            self.profile / "plugins" / "cache" / setup.MARKET / "codex-session-rescue" / "active"
+        )
+        cache.parent.mkdir(parents=True)
+        cache.write_bytes(b"old")
+        (self.payload / "bin/synthetic").write_bytes(b"new")
+        self.seal()
+
+        def fail_after_add(*args: str) -> storage.Json:
+            result = original(*args)
+            if args == ("add", setup.PLUGIN):
+                cache.write_bytes((self.root / "bin/synthetic").read_bytes())
+                raise storage.Refusal("reported failure")
+            if args[0] == "list":
+                result["installed"][0]["version"] = cache.read_text()
+            return result
+
+        with (
+            patch.object(self.host, "command", side_effect=fail_after_add),
+            self.assertRaisesRegex(storage.Refusal, "reported failure"),
+        ):
+            self.manage()
+        self.assertEqual(cache.read_bytes(), b"old")
+        self.assertFalse((self.root / setup.TRANSACTION).exists())
+        self.manage(True)
+        self.assertFalse(self.root.exists())
+
+    def test_unverifiable_restoration_retains_transaction(self) -> None:
+        for changed in (
+            "version",
+            "cache",
+            "source",
+            "profile",
+            "home",
+            "path",
+            "receipt",
+            "managed",
+            "transaction",
+            "plugin",
+            "market",
+        ):
+            with self.subTest(changed=changed):
+                case = InstallerTest()
+                self.addCleanup(case.doCleanups)
+                case.setUp()
+                case.manage()
+                transaction = case.root / setup.TRANSACTION
+                cache = (
+                    case.profile
+                    / "plugins"
+                    / "cache"
+                    / setup.MARKET
+                    / "codex-session-rescue"
+                    / "asset"
+                )
+                cache.parent.mkdir(parents=True)
+                cache.write_bytes(b"old")
+                original = case.host.command
+                attempts = 0
+
+                def partial(*args: str) -> storage.Json:
+                    nonlocal attempts
+                    if args == ("add", setup.PLUGIN):
+                        attempts += 1
+                        if attempts == 1 and changed == "cache":
+                            cache.write_bytes(b"new")
+                        if attempts == 2:
+                            if changed == "source":
+                                case.host.foreign = True
+                            elif changed == "profile":
+                                case.host.profile = case.root.parent / "other"
+                            elif changed in ("home", "path"):
+                                case.settings.write(
+                                    setup.HOME if changed == "home" else "Path", ("user change", 2)
+                                )
+                            elif changed == "receipt":
+                                (case.root / setup.RECEIPT).write_bytes(b"{}")
+                            elif changed == "managed":
+                                (case.root / "bin/synthetic").write_bytes(b"damaged")
+                            elif changed == "transaction":
+                                (transaction / "unknown").write_bytes(b"preserve")
+                            elif changed == "plugin":
+                                case.host.installed = False
+                            elif changed == "market":
+                                case.host.active = False
+                        raise storage.Refusal("interrupted add")
+                    row = original(*args)
+                    if args[0] == "list" and row["installed"]:
+                        row["installed"][0]["version"] = (
+                            "new" if changed == "version" and attempts else "old"
+                        )
+                    return row
+
+                with (
+                    patch.object(case.host, "command", side_effect=partial),
+                    self.assertRaises(storage.Refusal),
+                ):
+                    case.manage()
+                self.assertEqual(attempts, 2)
+                self.assertTrue((transaction / "prior.json").is_file())
+                if changed == "transaction":
+                    self.assertEqual((transaction / "unknown").read_bytes(), b"preserve")
+                case.host.calls.clear()
+                for remove in (False, True):
+                    with self.assertRaisesRegex(storage.Refusal, "Previous operation interrupted"):
+                        case.manage(remove)
+                self.assertFalse(case.host.calls)
+                self.assertEqual(case.sample.read_bytes(), b"unchanged")
+                case.doCleanups()
+
+    def test_preexisting_marker_never_auto_clears(self) -> None:
+        self.manage()
+        marker = self.root / setup.TRANSACTION
+        marker.mkdir()
+        (marker / "prior.json").write_bytes((self.root / setup.RECEIPT).read_bytes())
+        self.host.calls.clear()
+        for remove in (False, True):
+            with self.assertRaisesRegex(storage.Refusal, "Previous operation interrupted"):
+                self.manage(remove)
+        self.assertFalse(self.host.calls)
+        self.assertTrue(marker.is_dir())
+
     def test_unknown_files_and_modified_payload_protected(self) -> None:
         unexpected = self.payload / "bin" / "unexpected"
         unexpected.touch()

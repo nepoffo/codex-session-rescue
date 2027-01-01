@@ -35,7 +35,8 @@ Get-Content -LiteralPath .\SHA256SUMS.txt | Select-String '  SessionRescueSetup\
 
 - **插件已禁用**时可直接卸载。更新会暂停，因为 Codex 的重新注册命令会启用插件。只有确实希望启用时，才在 Codex 中手动启用后重试。如果卸载中断且 Codex 已经移除禁用的插件，安装器不会为回滚而重新启用它。请使用原配置重试卸载。
 - **PATH 冲突**时，在新终端运行 `where.exe codex-session-rescue-mcp`，或换成提示中的启动器名称，核对实际顺序。将旧版目录从 PATH 移除或调到本次安装的 `bin` 之后，再从新终端重试。三个启动器是 `codex-session-rescue`、`codex-session-rescue-id` 和 `codex-session-rescue-mcp`。路径冲突不阻止卸载。
-- 遇到异源同名市场或插件、安装目录重定向或文件被修改时会停止。若遇强制中断，请保留安装目录和 `.setup-in-progress` 以便核查。请勿在程序目录中存放会话或备份。
+- 若更新时插件注册失败，安装器会尝试恢复旧版。即使重新注册旧版也报错，只要本次更新能核实原配置、注册来源和版本、缓存、收据、文件与用户设置都已恢复，仍可在故障排除后重新更新或卸载。更新本身仍会显示失败。
+- 遇到异源同名市场或插件、目录重定向或文件被修改时会停止。若恢复状态无法核实、进程被强制中断或之前已遗留 `.setup-in-progress`，安装器会保留现场并停止。请保留安装目录和收据，**不要手动删除事务目录或标记来绕过检查**。请勿在程序目录中存放会话或备份。
 
 # Windows x64 setup
 
@@ -69,7 +70,8 @@ The installer uses `%LOCALAPPDATA%\CodexSessionRescue`, adds its `bin` directory
 
 - A disabled plugin can be uninstalled directly. Updates stop because registering it again would enable it. Enable it yourself first if you want to update. If Codex removed a disabled plugin before an uninstall failed, Setup will not reactivate it during rollback. Retry removal in the original profile.
 - If an earlier launcher would win in PATH, check the reported name with `where.exe codex-session-rescue-mcp` or the corresponding CLI or ID command. Remove the old PATH entry or put it after the installed `bin`, then retry in a fresh terminal. A conflict does not prevent removal.
-- A conflicting plugin or marketplace source, redirected installation path or modified managed files require review. Preserve the installation and `.setup-in-progress` after a forced interruption. Keep all private data outside the installation directory.
+- If plugin registration fails during an update, Setup tries to restore the earlier installation. If registering that copy also reports an error, a retry or uninstall is possible once the fault clears and Setup has verified the original profile, registration source and version, cache, receipt, files and user settings during the same update. The attempted update still reports failure.
+- A conflicting source, redirected installation path or modified files require review. Setup preserves any existing `.setup-in-progress` directory and stops after an interruption or an unverified recovery. Keep the installation, receipt and transaction directory. **Do not delete a marker manually to bypass the check.** Keep private data outside the installation directory.
 
 ## Build from source
 

@@ -13,7 +13,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Iterator, NamedTuple, Protocol
 
-from codex_session_rescue.storage import Json, Refusal, checksum, need, safe, save
+from codex_session_rescue.storage import Json, Refusal, checksum, digest, need, pack, safe, save
 
 MARKET = "session-rescue-local"
 PLUGIN = "codex-session-rescue@" + MARKET
@@ -194,6 +194,7 @@ class Codex:
         self.exe = exe
         self.market = market
         self.profile: Path | None = None
+        self.registration_details: str | None = None
 
     def command(self, *args: str) -> Json:
         result = subprocess.run(
@@ -210,10 +211,19 @@ class Codex:
                 "Codex 插件命令失败。请检查客户端版本及本地插件策略。",
             ),
         )
-        return json.loads(result.stdout)
+        try:
+            payload = json.loads(result.stdout)
+        except (json.JSONDecodeError, UnicodeDecodeError, RecursionError):
+            raise Refusal(
+                tr("Invalid JSON from Codex CLI.", "Codex CLI 返回的 JSON 无效。")
+            ) from None
+        need(isinstance(payload, dict), "Expected a JSON object from Codex CLI.")
+        return payload
 
     def status(self) -> Registration:
         registered = installed = enabled = False
+        self.registration_details = None
+        market_entry = None
         for entry in self.command("marketplace", "list")["marketplaces"]:
             if entry["name"] == MARKET:
                 need(
@@ -224,6 +234,7 @@ class Codex:
                     ),
                 )
                 registered = True
+                market_entry = entry
         for row in self.command("list", "--marketplace", MARKET)["installed"]:
             if row["pluginId"] != PLUGIN:
                 continue
@@ -251,6 +262,7 @@ class Codex:
             )
             installed = True
             enabled = row["enabled"]
+            self.registration_details = json.dumps([market_entry, row], sort_keys=True)
         return Registration(registered, installed, enabled)
 
     def switch(self, registered: bool, installed: bool, *, refresh: bool = False) -> None:
@@ -337,6 +349,59 @@ def move_parts(src: Path, dst: Path, moves: list[tuple[Path, Path]]) -> None:
             need(not after.exists(), "Installation target occupied.")
             before.rename(after)
             moves.append((before, after))
+
+
+def _tree_digest(folder: Path) -> str | None:
+    """Bind the exact tree, including empty directories, without following links."""
+    if not safe(folder).exists():
+        return None
+    need(folder.is_dir(), "Expected a directory during recovery.")
+    entries: dict[str, str] = {}
+    for directory, dirs, files in folder.walk(on_error=raise_os):
+        for name in dirs:
+            child = safe(directory / name)
+            entries[child.relative_to(folder).as_posix() + "/"] = ""
+        for name in files:
+            child = safe(directory / name, file=True)
+            entries[child.relative_to(folder).as_posix()] = checksum(child)
+    return digest(pack(sorted(entries.items())))
+
+
+def _upgrade_proof(root: Path, env: Environment, host: Codex, prior: bytes) -> str:
+    """Compare the two observed states within one update. Never trust a leftover marker."""
+    state = json.loads(prior)
+    profile = current_profile()
+    transaction = root / TRANSACTION
+    need(
+        profile == host.profile == Path(state["codex_home"])
+        and host.market == root / "marketplace"
+        and safe(root / RECEIPT, file=True).read_bytes() == prior
+        and safe(transaction / "prior.json", file=True).read_bytes() == prior,
+        "Cannot verify the original installation and profile.",
+    )
+    verify(root, state["files"])
+    previous = safe(root / PREVIOUS)
+    need(state["previous"] == previous.exists(), "Unexpected previous installation.")
+    if previous.exists():
+        verify(previous, state["previous_files"])
+    need(
+        host.status() == Registration(True, True, True) and host.registration_details is not None,
+        "Cannot verify the original plugin registration.",
+    )
+    cache = profile / "plugins" / "cache" / MARKET / PLUGIN.split("@")[0]
+    # A CLI may report a successful-looking enabled flag for a different
+    # cached version. Compare both the full matching rows and the files.
+    return digest(
+        pack(
+            [
+                host.registration_details,
+                _tree_digest(cache),
+                _tree_digest(transaction),
+                env.read(HOME),
+                env.read("Path"),
+            ]
+        )
+    )
 
 
 def manage(
@@ -447,6 +512,8 @@ def manage(
     moves: list[tuple[Path, Path]] = []
     touched = False
     replacing_state = False
+    proof = None
+    refreshing = False
     try:
         if prior is not None:
             (transaction / "prior.json").write_bytes(prior)
@@ -454,6 +521,8 @@ def manage(
             for part in PARTS:
                 shutil.copytree(payload / part, staged / part)
             verify(staged, files)
+            if prior is not None and status.enabled and json.loads(prior)["format"] == 2:
+                proof = _upgrade_proof(root, env, host, prior)
         if remove and not receipt["previous"]:
             touched = True
             host.switch(False, False)
@@ -473,7 +542,9 @@ def manage(
             verify(root, files)
             configure(env, root, store, receipt, changes, False)
             touched = True
+            refreshing = True
             host.switch(True, True, refresh=True)
+            refreshing = False
             if receipt["previous"] and not previous.exists():
                 previous.mkdir()
                 move_parts(saved, previous, moves)
@@ -503,7 +574,21 @@ def manage(
                 if not live.registered:
                     host.switch(True, False)
             else:
-                host.switch(True, status.installed, refresh=status.enabled)
+                try:
+                    host.switch(True, status.installed, refresh=status.enabled)
+                except (Refusal, OSError, subprocess.SubprocessError):
+                    if not refreshing or proof is None:
+                        raise
+                    # Both adds can fail before changing anything. Preserve the
+                    # original failure, but only release a proven clean rollback.
+                if refreshing and proof is not None and prior is not None:
+                    need(
+                        proof == _upgrade_proof(root, env, host, prior),
+                        tr(
+                            "Could not verify restored plugin state. Preserve .setup-in-progress for inspection.",
+                            "无法验证旧版恢复状态，请保留 .setup-in-progress 以便核查。",
+                        ),
+                    )
         if previous.exists() and not any(previous.iterdir()):
             previous.rmdir()
         shutil.rmtree(safe(transaction))
