@@ -4,8 +4,8 @@ using System.IO;
 using System.Reflection;
 using System.Text;
 
-[assembly: AssemblyTitle("Codex Session Rescue Launcher")]
-[assembly: AssemblyProduct("Codex Session Rescue")]
+[assembly: AssemblyTitle("ThreadBuoy Launcher")]
+[assembly: AssemblyProduct("ThreadBuoy")]
 [assembly: AssemblyVersion("0.2.0.1")]
 [assembly: AssemblyFileVersion("0.2.0.1")]
 [assembly: AssemblyInformationalVersion("0.2.0-beta.1")]

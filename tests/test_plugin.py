@@ -711,6 +711,12 @@ class PluginTest(unittest.TestCase):
         plugin = self.cache / "plugin"
         shutil.copytree(ROOT / entry["source"]["path"], plugin)
         manifest = json.loads((plugin / ".codex-plugin/plugin.json").read_bytes())
+        # Existing installations use this ID even when the display names change.
+        self.assertEqual(
+            f"{entry['name']}@{market['name']}", "codex-session-rescue@session-rescue-local"
+        )
+        self.assertEqual(market["interface"]["displayName"], "ThreadBuoy Local")
+        self.assertEqual(manifest["interface"]["displayName"], "ThreadBuoy for Codex")
         self.assertEqual(entry["name"], manifest["name"])
         self.assertEqual(manifest["version"], mcp.VERSION)
         self.assertTrue((plugin / manifest["skills"] / "session-rescue/SKILL.md").is_file())

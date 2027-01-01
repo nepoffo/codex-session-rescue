@@ -1,16 +1,43 @@
-# Codex Session Rescue
+# ThreadBuoy
 
 **简体中文** | [English](README_EN.md)
 
-旧对话太长，连打开都费劲？在新对话里用 **Codex 插件** 找出占用最大的会话，比较保留和移除用户附件的影响。需要清理时，用 **离线命令行工具** 在副本上预演，确认后再写入。清理保留原会话 ID、文字消息和顺序，支持按批次回滚。
+**清理不再需要的媒体，保留不想失去的对话。**
+
+旧对话太长，连打开都费劲？在新对话里用 **ThreadBuoy for Codex** 找出占用最大的会话，比较保留和移除用户附件的影响。需要清理时，用**离线命令行工具**在副本上预演，确认后再写入。清理保留原会话 ID、文字消息和顺序，支持按批次回滚。
 
 [Windows 安装](docs/windows.md) · [插件用法](docs/plugin.zh-CN.md) · [离线 CLI](docs/zh-CN.md) · [隐私](docs/privacy.md) · [更新记录](CHANGELOG.md)
 
-## v0.2.0-beta.1 · 在新对话里预览
+## 安装方式
 
-1. 使用 Windows 10/11 x64、.NET Framework 4.8 和支持本地插件的 Codex。在本仓库 **Releases → v0.2.0-beta.1 → Assets** 中选择 `SessionRescueSetup.exe` 和 `SHA256SUMS.txt`。这个 Beta 安装包未签名，请先[核对来源和校验值](docs/windows.md)。
-2. 完全退出 Codex，运行安装程序，确认包含 `sessions` 的数据目录，点击「一键安装 / 更新」。安装包已内置 Python 和压缩依赖。
-3. 重启 Codex，新建对话，说「隐藏标题，列出占用最大的五条会话，等我选编号」。选好会话后，回复 `1` 预览保留用户附件，`2` 预览同时移除用户附件，`3` 比较两种方案，或 `0` 停止。
+ThreadBuoy 原名 Codex Session Rescue。已发布的 `v0.2.0-beta.1` 安装包和插件仍显示原名，老用户无需重装。以下两种方式均适用于 Windows 10/11 x64。
+
+### 人工智能版
+
+把[这个链接](docs/windows.md)发给你的 Codex，让它自己帮你装。
+
+右键复制链接，和下面这句话一起发过去。
+
+> 帮我安装 ThreadBuoy。请按链接里的说明检查环境，从仓库的 Releases 下载 v0.2.0-beta.1 安装包并核对 SHA-256。核对通过后，告诉我安装包在哪、退出 Codex 后该点什么。请保留我正在进行的工作，不要读取或清理会话。
+
+### 能工智人版
+
+1. 确认已安装 .NET Framework 4.8，且 Codex 支持本地插件。安装包内置 Python 和压缩依赖。
+2. 在本仓库的 **Releases → v0.2.0-beta.1 → Assets** 下载 `SessionRescueSetup.exe` 和 `SHA256SUMS.txt`，放进同一文件夹。
+3. 在该文件夹打开 PowerShell，运行下面两行命令。这个 Beta 安装包未签名，请确认下载来源。两行哈希值应完全一致，缺失或不一致时请停止安装。
+
+```powershell
+(Get-FileHash -Algorithm SHA256 -LiteralPath .\SessionRescueSetup.exe).Hash.ToLowerInvariant()
+Get-Content -LiteralPath .\SHA256SUMS.txt | Select-String '  SessionRescueSetup\.exe$'
+```
+
+### 最后一步，两位都要动手
+
+保存工作并完全退出 Codex，双击 `SessionRescueSetup.exe`，确认数据目录直接包含 `sessions` 文件夹，点击「一键安装 / 更新」。完成后重新打开 Codex。需要看图操作或卸载时，参阅 [Windows 图文教程](docs/windows.md)。
+
+## 在新对话里预览
+
+新建对话，试着说「隐藏标题，列出占用最大的五条会话，等我选编号」。选好会话后，回复 `1` 预览保留用户附件，`2` 预览同时移除用户附件，`3` 比较两种方案，或 `0` 停止。
 
 **插件只读。** 默认情况下，当前页的短标题会随统计信息返回给模型，标题可能包含首条消息片段。可[设置持续隐藏标题](docs/plugin.zh-CN.md#隐藏标题)。如果统计也需要留在本机，请直接使用离线 CLI。
 

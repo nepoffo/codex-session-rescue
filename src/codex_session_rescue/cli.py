@@ -27,7 +27,7 @@ class Parser(argparse.ArgumentParser):
 def parser() -> Parser:
     root = Parser(
         prog="codex-session-rescue",
-        description="Inspect local Codex sessions and reversibly remove structured media.",
+        description="ThreadBuoy inspects Codex sessions and reversibly removes embedded media.",
         epilog="Start with list. Only apply and explicitly confirmed rollback/recover write to the store.",
         allow_abbrev=False,
     )

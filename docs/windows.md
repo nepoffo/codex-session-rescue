@@ -1,5 +1,7 @@
 # Windows x64 · 安装与卸载
 
+**Codex Session Rescue** 已更名为 **ThreadBuoy**。已发布的 `v0.2.0-beta.1` 安装包仍显示原名。命令、插件 ID、设置和安装目录均保持不变，无需因更名重装。
+
 需要 Windows 10/11 x64、.NET Framework 4.8 和支持本地插件命令的 Codex 客户端。安装程序内置 Python 和 zstandard，无需管理员权限、系统 Python 或在线下载依赖。
 
 **Beta 安装包未签名。** 从本仓库的 **Releases → v0.2.0-beta.1 → Assets** 下载 `SessionRescueSetup.exe` 和 `SHA256SUMS.txt`，放在同一目录中。在该目录打开 PowerShell，运行下列命令，核对两行哈希值是否一致。也可以使用单独的 `SessionRescueSetup.exe.sha256`。校验值只能检查文件是否一致，请另行确认下载来源。若结果为空、不匹配或来源不明，请停止安装。保留 Windows 的安全防护。
@@ -11,12 +13,12 @@ Get-Content -LiteralPath .\SHA256SUMS.txt | Select-String '  SessionRescueSetup\
 
 ![中文安装窗口，示例路径用于演示](assets/windows-zh.png)
 
-*安装界面预览使用示例路径。实际目录以本机配置为准。*
+*`v0.2.0-beta.1` 安装界面。图中路径仅为示例，实际目录以本机配置为准。*
 
 1. 保存工作并完全退出 Codex，运行核对过的安装程序。
 2. 确认会话数据目录直接包含 `sessions`。尚未创建过本地对话时，请先完成一次对话。
 3. 点击「一键安装 / 更新」。完成后重启 Codex，新建对话问「哪些对话最占空间？」。桌面端若仍沿用旧环境，可注销系统后重新登录。
-4. 卸载时使用原来的 Codex 配置，退出客户端后再次运行新版安装程序并选择「卸载」。会话、附件和备份会保留。如安装前有可识别的本地虚拟环境预览版，卸载会恢复其文件。
+4. 卸载时使用原来的 Codex 配置，退出客户端后再次运行安装程序并选择「卸载」。会话、附件和备份会保留。如安装前有可识别的本地虚拟环境预览版，卸载会恢复其文件。
 
 **标题默认显示。** 当前页的短标题和占用统计会返回给模型，标题可能含首条消息片段。可以说「隐藏标题，列出最大的五条会话」。若要持续隐藏，请在用户环境变量中设置 `CODEX_SESSION_RESCUE_HIDE_TITLES=1` 后彻底重启宿主。详情见[隐私设置](plugin.zh-CN.md#隐藏标题)。
 
@@ -37,6 +39,8 @@ Get-Content -LiteralPath .\SHA256SUMS.txt | Select-String '  SessionRescueSetup\
 
 # Windows x64 setup
 
+**Codex Session Rescue** is now **ThreadBuoy**. The published `v0.2.0-beta.1` installer still shows the original name. You don't need to reinstall. The commands, plugin ID, settings and installation directory are unchanged.
+
 Use Windows 10/11 x64 with .NET Framework 4.8 and Codex CLI support for local marketplaces.
 
 **The beta installer is unsigned.** Download `SessionRescueSetup.exe` and `SHA256SUMS.txt` from this repository under **Releases → v0.2.0-beta.1 → Assets**. In PowerShell, run these commands in the download directory and compare the two hashes. A separate `SessionRescueSetup.exe.sha256` is also available. A checksum only verifies file integrity. Verify the source independently. Stop if the result is missing, the hashes differ or the source is uncertain. Keep Windows protections enabled.
@@ -48,7 +52,7 @@ Get-Content -LiteralPath .\SHA256SUMS.txt | Select-String '  SessionRescueSetup\
 
 ![English setup window with an example data directory](assets/windows-en.png)
 
-*This setup preview uses an example path. Your directory depends on your local settings.*
+*The `v0.2.0-beta.1` installer with an example path. Your directory depends on your local settings.*
 
 Close Codex and run Setup. Confirm the data directory containing `sessions`, choose **Install / Update**, then restart Codex. Open a new chat and ask “Which conversations take up the most space?”
 
@@ -56,7 +60,7 @@ Close Codex and run Setup. Confirm the data directory containing `sessions`, cho
 
 ## Profiles and data directories
 
-The installer uses `%LOCALAPPDATA%\CodexSessionRescue`, adds its `bin` directory to the user PATH and registers the local marketplace and plugin through the Codex CLI. It never runs cleanup. For removal close Codex and run the updated installer again using the original profile. Choose **Uninstall**. Sessions, attachments and backups are retained. A recognized earlier Python preview is restored if present.
+The installer uses `%LOCALAPPDATA%\CodexSessionRescue`, adds its `bin` directory to the user PATH and registers the local marketplace and plugin through the Codex CLI. It never runs cleanup. For removal, close Codex and run the installer again using the original profile. Choose **Uninstall**. Sessions, attachments and backups are retained. A recognized earlier Python preview is restored if present.
 
 - `CODEX_HOME` selects the Codex registration profile. The local setup receipt records its resolved directory as `codex_home`. For updates and removal, set `$env:CODEX_HOME` to that original absolute path and start Setup from the same terminal. If you used the default profile, run `Remove-Item Env:CODEX_HOME -ErrorAction SilentlyContinue` in that terminal. For receipts without profile information or earlier virtual environment previews, Setup requires a matching local marketplace and installed plugin in the current profile.
 - `CODEX_SESSION_RESCUE_HOME` selects the session data directory in the installer. You may change it independently. If you change the setting manually and update using that directory, removal keeps your new setting. If you then select a different directory in Setup, removal restores your last manual value. Setup preserves PATH order and removes only its own identifiable addition.

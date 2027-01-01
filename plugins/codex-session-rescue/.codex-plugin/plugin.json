@@ -3,13 +3,13 @@
   "version": "0.2.0-beta.1",
   "description": "Inspect local Codex session media and compare read-only cleanup estimates.",
   "author": {
-    "name": "Codex Session Rescue contributors"
+    "name": "ThreadBuoy contributors"
   },
   "license": "MIT",
   "skills": "./skills/",
   "mcpServers": "./.mcp.json",
   "interface": {
-    "displayName": "Codex Session Rescue",
+    "displayName": "ThreadBuoy for Codex",
     "brandColor": "#0F766E",
     "composerIcon": "./assets/icon.png",
     "logo": "./assets/logo.png",
