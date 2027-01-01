@@ -8,11 +8,34 @@ When a long conversation becomes hard to open, use **ThreadBuoy for Codex** in a
 
 [Windows setup](docs/windows.md#windows-x64-setup) · [Plugin guide](docs/plugin.md) · [Storage support](docs/architecture.md) · [Privacy](docs/privacy.md#privacy) · [Changelog](CHANGELOG.md)
 
-## v0.2.0-beta.1 · Preview in a new chat
+## Installation
 
-1. Use Windows 10/11 x64, .NET Framework 4.8 and a Codex client with local plugin support. Under **Releases → v0.2.0-beta.1 → Assets** in this repository, select `SessionRescueSetup.exe` and `SHA256SUMS.txt`. The beta installer is unsigned. [Check the source and checksum](docs/windows.md#windows-x64-setup) before running it.
-2. Close Codex, run Setup, confirm the data directory containing `sessions` and choose **Install / Update**. Python and compression support are bundled.
-3. Restart Codex and ask in a new chat, “List my five largest sessions with titles hidden. Wait for me to choose a number.” Pick a session, then reply `1` to preview keeping user attachments, `2` to include them in the removal preview, `3` to compare both options or `0` to stop.
+ThreadBuoy was previously called Codex Session Rescue. The published `v0.2.0-beta.1` installer and plugin still display that name. Existing users can keep their installation. Both options below are for Windows 10/11 x64.
+
+### Artificial intelligence
+
+Send Codex [this link](docs/windows.md#windows-x64-setup) and ask it to help you install ThreadBuoy. Copy the link and include this message.
+
+> Help me install ThreadBuoy. Follow the linked guide to check my system, download the v0.2.0-beta.1 installer from the repository's Releases and verify its SHA-256. Once it matches, tell me where the installer is and what to click after I exit Codex. Leave my work open and do not read or clean any sessions.
+
+### Artisanal intelligence
+
+1. Check that you have .NET Framework 4.8 and a Codex client with local plugin support. Setup includes Python and compression support.
+2. Under **Releases → v0.2.0-beta.1 → Assets** in this repository, download `SessionRescueSetup.exe` and `SHA256SUMS.txt` to the same folder.
+3. Open PowerShell in that folder and run both commands below. The beta installer is unsigned. Verify the download source and stop if either hash is missing or the two hashes differ.
+
+```powershell
+(Get-FileHash -Algorithm SHA256 -LiteralPath .\SessionRescueSetup.exe).Hash.ToLowerInvariant()
+Get-Content -LiteralPath .\SHA256SUMS.txt | Select-String '  SessionRescueSetup\.exe$'
+```
+
+### One last step for both
+
+Save your work, fully exit Codex and run `SessionRescueSetup.exe`. Confirm the data directory directly containing `sessions`, choose **Install / Update** and reopen Codex. See the [illustrated Windows guide](docs/windows.md#windows-x64-setup) for setup and removal.
+
+## Preview in a new chat
+
+Ask in a new chat, “List my five largest sessions with titles hidden. Wait for me to choose a number.” Pick a session, then reply `1` to preview keeping user attachments, `2` to include them in the removal preview, `3` to compare both options or `0` to stop.
 
 **The plugin is read-only.** By default, the model receives statistics and short titles for the current page. Titles may include opening message text. You can [hide titles persistently](docs/plugin.md#hide-titles). Use the standalone CLI to keep all results local.
 
