@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 import argparse
+import base64
 import json
 import os
 import sqlite3
+import struct
 import subprocess
 import sys
 import tempfile
 import unittest
+import zlib
 from collections import Counter
 from contextlib import closing, nullcontext, redirect_stderr, redirect_stdout
 from io import StringIO
@@ -20,7 +23,7 @@ from unittest.mock import patch
 import zstandard
 from demo import HISTORY, STATE, TEXT, TRANSCRIPT, Fixture, decode, uid
 
-from codex_session_rescue import cli, indexes, maintenance, media, storage, vault
+from codex_session_rescue import cli, indexes, maintenance, media, segments, storage, vault
 from codex_session_rescue.media import Policy
 from codex_session_rescue.storage import Json, Refusal
 
@@ -315,6 +318,202 @@ class StoreTest(unittest.TestCase):
         self.active.write_bytes(self.active.read_bytes().replace(b"synthetic", b"different"))
         with self.assertRaisesRegex(Refusal, "prefix"):
             self.plan("rollback")
+
+    @staticmethod
+    def png_url(green: int = 0) -> str:
+        def chunk(kind: bytes, data: bytes) -> bytes:
+            return (
+                struct.pack(">I", len(data))
+                + kind
+                + data
+                + struct.pack(">I", zlib.crc32(kind + data))
+            )
+
+        png = (
+            b"\x89PNG\r\n\x1a\n"
+            + chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(bytes([0, 10, green, 30])))
+            + chunk(b"IEND", b"")
+        )
+        return "data:image/png;base64," + base64.b64encode(png).decode()
+
+    def mixed_images(self, detail: str = "high", *, mismatched: bool = False) -> None:
+        """Add an inline image beside a local one in the single-turn active segment."""
+        rows = [json.loads(line) for line in self.active.read_bytes().splitlines()]
+        rows[0]["payload"]["cli_version"] = "0.180.0-alpha.5.1"
+        url = self.png_url()
+        tail = {"type": "text", "text": "after"}
+        for row in rows:
+            payload = row["payload"]
+            if row["type"] == "event_msg" and payload.get("item", {}).get("type") == "UserMessage":
+                payload["item"]["content"].extend(
+                    [dict(type="image", image_url=url, detail=detail), tail]
+                )
+            for response, _ in media.history(row["type"], payload):
+                if response.get("role") == "user":
+                    if detail != "low":
+                        response["content"].append(
+                            dict(type="input_image", image_url=url, detail=detail)
+                        )
+                    response["content"].append(dict(type="input_text", text="after"))
+        lines = [storage.pack(row) + b"\n" for row in rows]
+        self.active.write_bytes(b"".join(lines))
+        key = self.fixture.keys[-1]
+        end = self.active.stat().st_size
+        with closing(sqlite3.connect(self.home / HISTORY)) as db, db:
+            row = db.execute(
+                "SELECT item_json FROM thread_items WHERE thread_id=? AND item_type='userMessage'",
+                (key,),
+            ).fetchone()
+            obj = json.loads(row[0])
+            obj["content"].extend(
+                [
+                    dict(type="image", url=self.png_url(5) if mismatched else url, detail=detail),
+                    tail,
+                ]
+            )
+            db.execute(
+                "UPDATE thread_items SET item_json=? WHERE thread_id=? AND item_type='userMessage'",
+                (storage.pack(obj).decode(), key),
+            )
+            db.execute(
+                "UPDATE thread_turns SET rollout_byte_offset=?,rollout_end_byte_offset=? WHERE thread_id=?",
+                (len(lines[0]), end, key),
+            )
+            db.execute(
+                "UPDATE thread_history_projection_state SET next_rollout_byte_offset=?,items_revision_byte_offset=? WHERE thread_id=?",
+                (end, end, key),
+            )
+
+    def test_mixed_inline_media_round_trip(self) -> None:
+        self.mixed_images()
+        before = observe(self.home)
+        key = self.fixture.keys[-1]
+
+        def user_view() -> Json:
+            return json.loads(
+                next(
+                    r[5]
+                    for r in observe(self.home)[1]["thread_items"]
+                    if r[0] == key and r[6] == "userMessage"
+                )
+            )
+
+        original = user_view()
+        tools = self.execute()
+        self.assertNotIn("user_image", tools["changes"])
+        self.assertEqual(user_view(), original)
+        self.assertIn(self.png_url().encode(), self.active.read_bytes())
+        self.execute("rollback")
+        self.assertEqual(observe(self.home), before)
+        unchanged = contents(self.home)
+        plan = self.plan(policy=Policy.USER)
+        self.assertEqual(contents(self.home), unchanged)
+        self.assertEqual(
+            plan["changes"]["attachment_refs"], plan["changes"]["index_attachment_refs"]
+        )
+        self.execute(policy=Policy.USER)
+        self.assertNotIn(b"data:image/", self.active.read_bytes())
+        texts = [p for p in original["content"] if p["type"] == "text"]
+        self.assertEqual(user_view()["content"], texts)
+        event = next(
+            json.loads(line)["payload"]["item"]
+            for line in self.active.read_bytes().splitlines()
+            if b'"UserMessage"' in line
+        )
+        self.assertEqual(event["content"], texts)
+        self.execute("rollback")
+        self.assertEqual(observe(self.home), before)
+
+    def test_display_only_low_image(self) -> None:
+        self.mixed_images(detail="low")
+        before = observe(self.home)
+        report = self.execute(policy=Policy.USER)
+        self.assertEqual(report["changes"]["attachment_refs"], 4)
+        self.assertEqual(report["changes"]["index_attachment_refs"], 4)
+        self.assertEqual(report["changes"]["user_image"], 6)
+        self.assertNotIn(b"image_url", self.active.read_bytes())
+        self.execute("rollback")
+        self.assertEqual(observe(self.home), before)
+
+    def test_disagreeing_inline_images_refuse_before_write(self) -> None:
+        self.mixed_images(mismatched=True)
+        before = contents(self.home)
+        with self.assertRaisesRegex(Refusal, "Inline images differ"):
+            self.plan(policy=Policy.USER)
+        self.assertEqual(contents(self.home), before)
+        self.assertFalse(self.vault.exists())
+        original = observe(self.home)
+        self.execute(policy=Policy.TOOLS)
+        self.execute("rollback")
+        self.assertEqual(observe(self.home), original)
+
+    def test_legacy_text_only_user_event(self) -> None:
+        for tag in ("UserMessage", "userMessage"):
+            item: Json = {"id": "msg", "type": tag, "text": "old text"}
+            layout = segments.Layout("sample", "sample", 0)
+            segments.record(
+                {
+                    "type": "event_msg",
+                    "payload": {"type": "item_completed", "item": item, "turn_id": "turn"},
+                },
+                layout,
+                0,
+            )
+            self.assertEqual(layout.events[0][4], segments.text_id({"text": "old text"}))
+            self.assertFalse(layout.inline_images)
+            media.strip_view(item, Policy.USER, Counter())
+            self.assertEqual(item, {"id": "msg", "type": tag, "text": "old text"})
+            for invalid in ({"text": 5}, {"content": None}, {"text": "x", "images": ["unknown"]}):
+                with self.assertRaises(Refusal):
+                    media.strip_view({"type": tag, **invalid}, Policy.USER, Counter())
+
+    def test_inline_view_shapes_and_corruption(self) -> None:
+        url = self.png_url()
+        text = {"type": "text", "text": "unchanged"}
+        inline = {"type": "image", "image_url": url}
+        for extra in (
+            {},
+            {"detail": None},
+            {"detail": "auto"},
+            {"detail": "original"},
+            {"detail": "high"},
+            {"detail": "low"},
+        ):
+            for locator in ("image_url", "url"):
+                part = {"type": "image", locator: url, **extra}
+                msg = {
+                    "type": "UserMessage" if locator == "image_url" else "userMessage",
+                    "content": [text, part],
+                }
+                counts: media.Counts = Counter()
+                media.strip_view(msg, Policy.USER, counts)
+                self.assertEqual(msg["content"], [text])
+                self.assertEqual(counts["attachment_refs"], 1)
+        malformed: list[Json] = [
+            dict(inline, path="sample.png"),
+            dict(inline, url=url),
+            dict(inline, caption="keep"),
+            dict(inline, detail="unknown"),
+            dict(inline, detail=0),
+            dict(inline, type="local_image"),
+            dict(inline, type="audio"),
+            dict(inline, image_url=None),
+            dict(inline, image_url=""),
+            dict(inline, image_url="external"),
+            dict(inline, image_url="data:audio/wav;base64,AAAA"),
+            dict(inline, image_url="data:image/png;base64,not+valid"),
+            dict(inline, image_url=url[:-4]),
+            dict(inline, image_url=url[:-8] + "AAAAAAAA"),
+            {"type": "image", "url": "data:image/png;base64,AAAA"},
+        ]
+        for part in malformed:
+            msg = {"type": "UserMessage", "content": [text, part]}
+            with self.assertRaises(Refusal):
+                media.strip_view(msg, Policy.USER, Counter())
+            self.assertEqual(msg["content"], [text, part])
+        with self.assertRaisesRegex(Refusal, "Attachment-only"):
+            media.strip_view({"type": "UserMessage", "content": [inline]}, Policy.USER, Counter())
 
     def test_start_copy_and_legacy_attachment_refusal(self) -> None:
         started: Json = {

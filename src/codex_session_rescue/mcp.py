@@ -12,7 +12,7 @@ from .inspection import ALIAS_PATTERN, Reader, Unavailable
 from .media import Policy
 from .storage import Json
 
-VERSION = "0.2.0-beta.1"
+VERSION = "0.2.0"
 PROTOCOLS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
 MAX_REQUEST = 1024 * 1024
 ALIAS = {

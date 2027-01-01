@@ -1,10 +1,20 @@
 # 更新记录 · Changelog
 
-## 未发布 · Unreleased
+## v0.2.0
 
-Codex Session Rescue 更名为 **ThreadBuoy**，插件显示为 **ThreadBuoy for Codex**。原有命令、插件 ID 和安装目录不变。已发布的安装包仍使用原名，无需重装。
+**ThreadBuoy 首个正式版**（原名 Codex Session Rescue）。Windows Beta 用户可[原地升级](docs/windows.md)。原命令、插件 ID 和安装目录保持不变。
 
-Codex Session Rescue is now **ThreadBuoy**. The plugin appears as **ThreadBuoy for Codex**. Commands, plugin IDs and installation paths stay the same. Published installers retain the original name. No reinstall is needed.
+- **从新对话检查旧会话。** [只读插件](docs/plugin.zh-CN.md)可按编号诊断会话、预览两种清理策略。实际清理需要退出客户端并在离线 CLI 中确认。
+- **修复用户图片兼容性。** 选择 `include-user` 时，工具会核对会话记录中的 `image_url` 和 SQLite 中的 `url`，支持本地图片与内嵌图片混用。数据不一致时停止写入。默认策略仍保留用户附件。
+- **改进升级失败恢复。** 如果注册插件失败，安装器会核实旧版文件、设置、缓存与注册信息。确认完全恢复后，可在故障排除后重试或卸载。状态不明时保留事务目录供排查。
+- **修正 Windows 文件版本。** 安装器和三个启动器的文件版本均为 `0.2.0.2`，高于 Beta 的 `0.2.0.1`。产品版本为 `0.2.0`。
+
+**First stable release under the ThreadBuoy name**, formerly Codex Session Rescue. Users of the Windows beta installer can [upgrade in place](docs/windows.md#windows-x64-setup). Existing commands, plugin ID and installation directory remain unchanged.
+
+- **Inspect older sessions from a new chat.** The [read-only plugin](docs/plugin.md) lets you pick a session by number and compare two cleanup options. Close the clients and confirm a fresh plan in the offline CLI to make changes.
+- **Handle mixed user images.** With `include-user`, ThreadBuoy checks `image_url` in session events against `url` in SQLite. It accepts mixed local and inline images and stops on inconsistent data. The default policy keeps user attachments.
+- **Retry failed upgrades.** If plugin registration fails, Setup verifies the previous files, settings, cache and registration. Once restoration is confirmed and the fault clears, you can retry or uninstall. Setup preserves the transaction directory when it cannot verify recovery.
+- **Advance the Windows file version.** Setup and all three launchers now use file version `0.2.0.2`, up from `0.2.0.1` in the beta. The product version is `0.2.0`.
 
 ## v0.2.0-beta.1
 

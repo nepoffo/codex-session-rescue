@@ -9,9 +9,9 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("ThreadBuoy Setup")]
 [assembly: AssemblyProduct("ThreadBuoy")]
-[assembly: AssemblyVersion("0.2.0.1")]
-[assembly: AssemblyFileVersion("0.2.0.1")]
-[assembly: AssemblyInformationalVersion("0.2.0-beta.1")]
+[assembly: AssemblyVersion("0.2.0.2")]
+[assembly: AssemblyFileVersion("0.2.0.2")]
+[assembly: AssemblyInformationalVersion("0.2.0")]
 
 // Per-user installer. The same bundled package handles installation and removal.
 internal sealed class Setup : Form

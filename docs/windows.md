@@ -1,10 +1,10 @@
 # Windows x64 · 安装与卸载
 
-**Codex Session Rescue** 已更名为 **ThreadBuoy**。已发布的 `v0.2.0-beta.1` 安装包仍显示原名。命令、插件 ID、设置和安装目录均保持不变，无需因更名重装。
+**Codex Session Rescue** 已更名为 **ThreadBuoy**。从 Windows Beta 安装包升级时，保留原 Codex 配置和会话数据目录，直接选择「一键安装 / 更新」，无需先卸载。命令、插件 ID 和安装目录保持不变。
 
 需要 Windows 10/11 x64、.NET Framework 4.8 和支持本地插件命令的 Codex 客户端。安装程序内置 Python 和 zstandard，无需管理员权限、系统 Python 或在线下载依赖。
 
-**Beta 安装包未签名。** 从本仓库的 **Releases → v0.2.0-beta.1 → Assets** 下载 `SessionRescueSetup.exe` 和 `SHA256SUMS.txt`，放在同一目录中。在该目录打开 PowerShell，运行下列命令，核对两行哈希值是否一致。也可以使用单独的 `SessionRescueSetup.exe.sha256`。校验值只能检查文件是否一致，请另行确认下载来源。若结果为空、不匹配或来源不明，请停止安装。保留 Windows 的安全防护。
+**安装包未签名。** 从本仓库的 **Releases → v0.2.0 → Assets** 下载 `SessionRescueSetup.exe` 和 `SHA256SUMS.txt`，放在同一目录中。在该目录打开 PowerShell，运行下列命令，核对两行哈希值是否一致。也可以使用单独的 `SessionRescueSetup.exe.sha256`。校验值只能检查文件是否一致，请另行确认下载来源。若结果为空、不匹配或来源不明，请停止安装。保留 Windows 的安全防护。
 
 ```powershell
 (Get-FileHash -Algorithm SHA256 -LiteralPath .\SessionRescueSetup.exe).Hash.ToLowerInvariant()
@@ -13,7 +13,7 @@ Get-Content -LiteralPath .\SHA256SUMS.txt | Select-String '  SessionRescueSetup\
 
 ![中文安装窗口，示例路径用于演示](assets/windows-zh.png)
 
-*`v0.2.0-beta.1` 安装界面。图中路径仅为示例，实际目录以本机配置为准。*
+*ThreadBuoy v0.2.0 安装界面。图中路径仅为示例，实际目录以本机配置为准。*
 
 1. 保存工作并完全退出 Codex，运行核对过的安装程序。
 2. 确认会话数据目录直接包含 `sessions`。尚未创建过本地对话时，请先完成一次对话。
@@ -35,15 +35,16 @@ Get-Content -LiteralPath .\SHA256SUMS.txt | Select-String '  SessionRescueSetup\
 
 - **插件已禁用**时可直接卸载。更新会暂停，因为 Codex 的重新注册命令会启用插件。只有确实希望启用时，才在 Codex 中手动启用后重试。如果卸载中断且 Codex 已经移除禁用的插件，安装器不会为回滚而重新启用它。请使用原配置重试卸载。
 - **PATH 冲突**时，在新终端运行 `where.exe codex-session-rescue-mcp`，或换成提示中的启动器名称，核对实际顺序。将旧版目录从 PATH 移除或调到本次安装的 `bin` 之后，再从新终端重试。三个启动器是 `codex-session-rescue`、`codex-session-rescue-id` 和 `codex-session-rescue-mcp`。路径冲突不阻止卸载。
-- 遇到异源同名市场或插件、安装目录重定向或文件被修改时会停止。若遇强制中断，请保留安装目录和 `.setup-in-progress` 以便核查。请勿在程序目录中存放会话或备份。
+- 若更新时插件注册失败，安装器会尝试恢复旧版。即使重新注册旧版也报错，只要本次更新能核实原配置、注册来源和版本、缓存、收据、文件与用户设置都已恢复，仍可在故障排除后重新更新或卸载。更新本身仍会显示失败。
+- 遇到异源同名市场或插件、目录重定向或文件被修改时会停止。若恢复状态无法核实、进程被强制中断或之前已遗留 `.setup-in-progress`，安装器会保留现场并停止。请保留安装目录和收据，**不要手动删除事务目录或标记来绕过检查**。请勿在程序目录中存放会话或备份。
 
 # Windows x64 setup
 
-**Codex Session Rescue** is now **ThreadBuoy**. The published `v0.2.0-beta.1` installer still shows the original name. You don't need to reinstall. The commands, plugin ID, settings and installation directory are unchanged.
+**Codex Session Rescue** is now **ThreadBuoy**. To upgrade an existing Windows beta installation, use the original Codex profile and session data directory, then choose **Install / Update**. You can upgrade in place. The commands, plugin ID and installation directory are unchanged.
 
 Use Windows 10/11 x64 with .NET Framework 4.8 and Codex CLI support for local marketplaces.
 
-**The beta installer is unsigned.** Download `SessionRescueSetup.exe` and `SHA256SUMS.txt` from this repository under **Releases → v0.2.0-beta.1 → Assets**. In PowerShell, run these commands in the download directory and compare the two hashes. A separate `SessionRescueSetup.exe.sha256` is also available. A checksum only verifies file integrity. Verify the source independently. Stop if the result is missing, the hashes differ or the source is uncertain. Keep Windows protections enabled.
+**The installer is unsigned.** Download `SessionRescueSetup.exe` and `SHA256SUMS.txt` from this repository under **Releases → v0.2.0 → Assets**. In PowerShell, run these commands in the download directory and compare the two hashes. A separate `SessionRescueSetup.exe.sha256` is also available. A checksum only verifies file integrity. Verify the source independently. Stop if the result is missing, the hashes differ or the source is uncertain. Keep Windows protections enabled.
 
 ```powershell
 (Get-FileHash -Algorithm SHA256 -LiteralPath .\SessionRescueSetup.exe).Hash.ToLowerInvariant()
@@ -52,7 +53,7 @@ Get-Content -LiteralPath .\SHA256SUMS.txt | Select-String '  SessionRescueSetup\
 
 ![English setup window with an example data directory](assets/windows-en.png)
 
-*The `v0.2.0-beta.1` installer with an example path. Your directory depends on your local settings.*
+*The ThreadBuoy v0.2.0 installer with an example path. Your directory depends on your local settings.*
 
 Close Codex and run Setup. Confirm the data directory containing `sessions`, choose **Install / Update**, then restart Codex. Open a new chat and ask “Which conversations take up the most space?”
 
@@ -69,7 +70,8 @@ The installer uses `%LOCALAPPDATA%\CodexSessionRescue`, adds its `bin` directory
 
 - A disabled plugin can be uninstalled directly. Updates stop because registering it again would enable it. Enable it yourself first if you want to update. If Codex removed a disabled plugin before an uninstall failed, Setup will not reactivate it during rollback. Retry removal in the original profile.
 - If an earlier launcher would win in PATH, check the reported name with `where.exe codex-session-rescue-mcp` or the corresponding CLI or ID command. Remove the old PATH entry or put it after the installed `bin`, then retry in a fresh terminal. A conflict does not prevent removal.
-- A conflicting plugin or marketplace source, redirected installation path or modified managed files require review. Preserve the installation and `.setup-in-progress` after a forced interruption. Keep all private data outside the installation directory.
+- If plugin registration fails during an update, Setup tries to restore the earlier installation. If registering that copy also reports an error, a retry or uninstall is possible once the fault clears and Setup has verified the original profile, registration source and version, cache, receipt, files and user settings during the same update. The attempted update still reports failure.
+- A conflicting source, redirected installation path or modified files require review. Setup preserves any existing `.setup-in-progress` directory and stops after an interruption or an unverified recovery. Keep the installation, receipt and transaction directory. **Do not delete a marker manually to bypass the check.** Keep private data outside the installation directory.
 
 ## Build from source
 
