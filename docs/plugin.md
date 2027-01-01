@@ -14,7 +14,7 @@ Follow [Windows setup](windows.md#windows-x64-setup) to check the source and che
 
 ## 1. Install from the current source
 
-Use a trusted checkout or extracted source distribution that includes `.agents/plugins/marketplace.json` and `plugins/codex-session-rescue/`. The plugin manifest, MCP server, Python package and CLI all use version `0.2.0`. The wheel provides all three console commands. Local plugin registration also requires the marketplace files from the source distribution.
+Use a trusted checkout or extracted source distribution that includes `.agents/plugins/marketplace.json` and `plugins/codex-session-rescue/`. The plugin manifest, MCP server, Python package and CLI all use version `0.2.1`. The wheel provides all three console commands. Local plugin registration also requires the marketplace files from the source distribution.
 
 Use Python 3.13+ in PowerShell at the source root. Keep the environment and repository in a stable location. A fresh environment helps prevent conflicts with older launchers.
 

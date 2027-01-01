@@ -1,13 +1,13 @@
 # ThreadBuoy
 
-[![稳定版 v0.2.0](https://img.shields.io/badge/Stable-v0.2.0-green)](https://github.com/nepoffo/threadbuoy/releases/tag/v0.2.0)
+[![稳定版 v0.2.1](https://img.shields.io/badge/Stable-v0.2.1-green)](https://github.com/nepoffo/threadbuoy/releases/tag/v0.2.1)
 [![只读插件](https://img.shields.io/badge/Plugin-read--only-0F766E)](docs/plugin.zh-CN.md)
 [![MIT 许可证](https://img.shields.io/badge/License-MIT-blue)](LICENSE)
 [![Windows x64 安装说明](https://img.shields.io/badge/Platform-Windows%20x64-0078D4)](docs/windows.md)
 
 **简体中文** | [English](README_EN.md)
 
-**[下载 ThreadBuoy v0.2.0](https://github.com/nepoffo/threadbuoy/releases/download/v0.2.0/ThreadBuoySetup.exe)**（Windows x64，未签名） · [SHA-256 校验清单](https://github.com/nepoffo/threadbuoy/releases/download/v0.2.0/SHA256SUMS.txt)
+**[下载 ThreadBuoy v0.2.1](https://github.com/nepoffo/threadbuoy/releases/download/v0.2.1/ThreadBuoySetup.exe)**（Windows x64，未签名） · [SHA-256 校验清单](https://github.com/nepoffo/threadbuoy/releases/download/v0.2.1/SHA256SUMS.txt)
 
 **清理不再需要的媒体，保留不想失去的对话。**
 
@@ -15,9 +15,11 @@
 
 [Windows 安装](docs/windows.md) · [插件用法](docs/plugin.zh-CN.md) · [离线 CLI](docs/zh-CN.md) · [隐私](docs/privacy.md) · [更新记录](CHANGELOG.md)
 
+> **分叉会话保护**　如果分叉仍引用父会话的历史，v0.2.1 会阻止清理或回滚父会话。即使分叉已归档，引用也可能仍然存在。若分叉已无法打开，请保留父会话、分叉和完整备份，参阅[恢复说明](docs/recovery.md)。
+
 ## 安装方式
 
-ThreadBuoy 原名 Codex Session Rescue。已通过 Windows 安装包安装 Beta 的用户可用原 Codex 配置直接升级，无需先卸载。以下两种方式均适用于 Windows 10/11 x64。
+ThreadBuoy 原名 Codex Session Rescue。已通过 Windows 安装包安装 v0.2.0 或 Beta 版的用户可用原 Codex 配置直接升级，无需先卸载。以下两种方式均适用于 Windows 10/11 x64。
 
 ### 人工智能版
 
@@ -25,12 +27,12 @@ ThreadBuoy 原名 Codex Session Rescue。已通过 Windows 安装包安装 Beta 
 
 右键复制链接，和下面这句话一起发过去。
 
-> 帮我安装 ThreadBuoy。请按链接里的说明检查环境，从仓库的 Releases 下载 v0.2.0 安装包和 SHA256SUMS.txt，核对 SHA-256。核对通过后，告诉我安装包在哪、退出 Codex 后该点什么。请保留我正在进行的工作，不要读取或清理会话。
+> 帮我安装 ThreadBuoy。请按链接里的说明检查环境，从仓库的 Releases 下载 v0.2.1 安装包和 SHA256SUMS.txt，核对 SHA-256。核对通过后，告诉我安装包在哪、退出 Codex 后该点什么。请保留我正在进行的工作，不要读取或清理会话。
 
 ### 能工智人版
 
 1. 确认已安装 .NET Framework 4.8，且 Codex 支持本地插件。安装包内置 Python 和压缩依赖。
-2. 在 [v0.2.0 发布页](https://github.com/nepoffo/threadbuoy/releases/tag/v0.2.0)的 **Assets** 下下载 `ThreadBuoySetup.exe` 和 `SHA256SUMS.txt`，放进同一文件夹。
+2. 在 [v0.2.1 发布页](https://github.com/nepoffo/threadbuoy/releases/tag/v0.2.1)的 **Assets** 下下载 `ThreadBuoySetup.exe` 和 `SHA256SUMS.txt`，放进同一文件夹。
 3. 在该文件夹打开 PowerShell，运行下面两行命令。安装包未签名，请确认下载来源。两行哈希值应完全一致，缺失或不一致时请停止安装。
 
 ```powershell
