@@ -14,7 +14,7 @@
 
 ## 1. 从当前源码安装
 
-使用包含 `.agents/plugins/marketplace.json` 和 `plugins/codex-session-rescue/` 的可信源码目录或解压后的源码分发包。插件清单、MCP 服务、Python 包和 CLI 的版本均为 `0.2.0`。单独安装 wheel 可获得三个命令行入口，注册本地插件还需要上述源码文件。
+使用包含 `.agents/plugins/marketplace.json` 和 `plugins/codex-session-rescue/` 的可信源码目录或解压后的源码分发包。插件清单、MCP 服务、Python 包和 CLI 的版本均为 `0.2.1`。单独安装 wheel 可获得三个命令行入口，注册本地插件还需要上述源码文件。
 
 使用 Python 3.13 或更高版本，在源码根目录打开 PowerShell。建议使用新的虚拟环境，避免与旧版启动器冲突。保留这份源码和虚拟环境，避免移动后桌面找不到入口。
 

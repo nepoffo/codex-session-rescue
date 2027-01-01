@@ -1,13 +1,13 @@
 # ThreadBuoy
 
-[![Stable v0.2.0](https://img.shields.io/badge/Stable-v0.2.0-green)](https://github.com/nepoffo/threadbuoy/releases/tag/v0.2.0)
+[![Stable v0.2.1](https://img.shields.io/badge/Stable-v0.2.1-green)](https://github.com/nepoffo/threadbuoy/releases/tag/v0.2.1)
 [![Read-only plugin](https://img.shields.io/badge/Plugin-read--only-0F766E)](docs/plugin.md)
 [![MIT License](https://img.shields.io/badge/License-MIT-blue)](LICENSE)
 [![Windows x64 setup](https://img.shields.io/badge/Platform-Windows%20x64-0078D4)](docs/windows.md#windows-x64-setup)
 
 [简体中文](README.md) | **English**
 
-**[Download ThreadBuoy v0.2.0](https://github.com/nepoffo/threadbuoy/releases/download/v0.2.0/ThreadBuoySetup.exe)** (Windows x64, unsigned) · [SHA-256 checksums](https://github.com/nepoffo/threadbuoy/releases/download/v0.2.0/SHA256SUMS.txt)
+**[Download ThreadBuoy v0.2.1](https://github.com/nepoffo/threadbuoy/releases/download/v0.2.1/ThreadBuoySetup.exe)** (Windows x64, unsigned) · [SHA-256 checksums](https://github.com/nepoffo/threadbuoy/releases/download/v0.2.1/SHA256SUMS.txt)
 
 **Remove the media you no longer need. Keep the conversations you care about.**
 
@@ -15,20 +15,22 @@ When a long conversation becomes hard to open, use **ThreadBuoy for Codex** in a
 
 [Windows setup](docs/windows.md#windows-x64-setup) · [Plugin guide](docs/plugin.md) · [Storage support](docs/architecture.md) · [Privacy](docs/privacy.md#privacy) · [Changelog](CHANGELOG.md)
 
+> **Fork protection.** If a fork still references its parent’s history, v0.2.1 blocks cleanup and rollback of that parent. Archived forks can retain these references. If a fork already fails to open, keep the parent, fork and full backup together. See [recovery](docs/recovery.md).
+
 ## Installation
 
-ThreadBuoy was previously called Codex Session Rescue. If you used the Windows beta installer, run the new installer with the original Codex profile to upgrade in place. Both options below are for Windows 10/11 x64.
+ThreadBuoy was previously called Codex Session Rescue. If you installed v0.2.0 or the beta on Windows, run the new installer with the original Codex profile to upgrade in place. Both options below are for Windows 10/11 x64.
 
 ### Artificial intelligence
 
 Send Codex [this link](docs/windows.md#windows-x64-setup) and ask it to help you install ThreadBuoy. Copy the link and include this message.
 
-> Help me install ThreadBuoy. Follow the linked guide to check my system, download the v0.2.0 installer and SHA256SUMS.txt from the repository's Releases and verify the SHA-256 digest. Once it matches, tell me where the installer is and what to click after I exit Codex. Leave my work open and do not read or clean any sessions.
+> Help me install ThreadBuoy. Follow the linked guide to check my system, download the v0.2.1 installer and SHA256SUMS.txt from the repository's Releases and verify the SHA-256 digest. Once it matches, tell me where the installer is and what to click after I exit Codex. Leave my work open and do not read or clean any sessions.
 
 ### Artisanal intelligence
 
 1. Check that you have .NET Framework 4.8 and a Codex client with local plugin support. Setup includes Python and compression support.
-2. Under **Assets** on the [v0.2.0 release page](https://github.com/nepoffo/threadbuoy/releases/tag/v0.2.0), download `ThreadBuoySetup.exe` and `SHA256SUMS.txt` to the same folder.
+2. Under **Assets** on the [v0.2.1 release page](https://github.com/nepoffo/threadbuoy/releases/tag/v0.2.1), download `ThreadBuoySetup.exe` and `SHA256SUMS.txt` to the same folder.
 3. Open PowerShell in that folder and run both commands below. The installer is unsigned. Verify the download source and stop if either hash is missing or the two hashes differ.
 
 ```powershell

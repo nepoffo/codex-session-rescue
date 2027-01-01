@@ -1,5 +1,19 @@
 # 更新记录 · Changelog
 
+## v0.2.1
+
+**保护仍被分叉引用的父会话。** 通过 Windows 安装包安装 v0.2.0 的用户可[原地升级](docs/windows.md)。旧版清理或回滚父会话后，分叉记录的字节位置可能失效，导致分叉无法继续对话。
+
+- 离线 CLI 检查活动及归档会话的分段头和状态库。发现依赖或无法核实依赖时，停止清理和回滚。若预演后新建了分叉，旧确认码不能继续使用。
+- 中断恢复会核对分叉引用的记录序号和字节位置。若原始分段与历史库均与备份一致，且索引验证通过，只更新备份记录。
+- 这次更新不会自动修复已损坏的分叉。请保留父会话、分叉和完整备份，参阅[恢复说明](docs/recovery.md)。写入前仍需完全退出 Codex。
+
+**Protect parent histories referenced by forks.** Windows users can [upgrade in place](docs/windows.md#windows-x64-setup) from v0.2.0. Earlier versions could invalidate a fork’s byte offset during parent cleanup or rollback, leaving the fork unable to resume.
+
+- The offline CLI checks active and archived history headers against the state database. It blocks cleanup and rollback if it finds a dependency or cannot verify the references. Creating a dependent fork invalidates an earlier confirmation code.
+- Interrupted operations check the referenced record ordinal and byte offset before restoring a fork boundary. When the original segments and history database match their backups and the index checks pass, only the vault record changes.
+- This update cannot automatically restore damaged forks. Keep the parent, forks and complete backup together and see [recovery](docs/recovery.md). Close all Codex clients before writing.
+
 ## v0.2.0
 
 **ThreadBuoy 首个正式版**（原名 Codex Session Rescue）。Windows Beta 用户可[原地升级](docs/windows.md)。原命令、插件 ID 和安装目录保持不变。

@@ -1,10 +1,10 @@
 # Windows x64 · 安装与卸载
 
-**Codex Session Rescue** 已更名为 **ThreadBuoy**。从 Windows Beta 安装包升级时，保留原 Codex 配置和会话数据目录，直接选择「一键安装 / 更新」，无需先卸载。命令、插件 ID 和安装目录保持不变。
+**Codex Session Rescue** 已更名为 **ThreadBuoy**。从 Windows 版 v0.2.0 或 Beta 升级时，保留原 Codex 配置和会话数据目录，直接选择「一键安装 / 更新」，无需先卸载。命令、插件 ID 和安装目录保持不变。
 
 需要 Windows 10/11 x64、.NET Framework 4.8 和支持本地插件命令的 Codex 客户端。安装程序内置 Python 和 zstandard，无需管理员权限、系统 Python 或在线下载依赖。
 
-**安装包未签名。** 从本仓库的 **Releases → v0.2.0 → Assets** 下载 `ThreadBuoySetup.exe` 和 `SHA256SUMS.txt`，放在同一目录中。在该目录打开 PowerShell，运行下列命令，核对两行哈希值是否一致。也可以使用单独的 `ThreadBuoySetup.exe.sha256`。校验值只能检查文件是否一致，请另行确认下载来源。若结果为空、不匹配或来源不明，请停止安装。保留 Windows 的安全防护。
+**安装包未签名。** 从本仓库的 **Releases → v0.2.1 → Assets** 下载 `ThreadBuoySetup.exe` 和 `SHA256SUMS.txt`，放在同一目录中。在该目录打开 PowerShell，运行下列命令，核对两行哈希值是否一致。也可以使用单独的 `ThreadBuoySetup.exe.sha256`。校验值只能检查文件是否一致，请另行确认下载来源。若结果为空、不匹配或来源不明，请停止安装。保留 Windows 的安全防护。
 
 ```powershell
 (Get-FileHash -Algorithm SHA256 -LiteralPath .\ThreadBuoySetup.exe).Hash.ToLowerInvariant()
@@ -13,7 +13,7 @@ Get-Content -LiteralPath .\SHA256SUMS.txt | Select-String '  ThreadBuoySetup\.ex
 
 ![中文安装窗口，示例路径用于演示](assets/windows-zh.png)
 
-*ThreadBuoy v0.2.0 安装界面。图中路径仅为示例，实际目录以本机配置为准。*
+*ThreadBuoy v0.2.1 安装界面。图中路径仅为示例，实际目录以本机配置为准。*
 
 1. 保存工作并完全退出 Codex，运行核对过的安装程序。
 2. 确认会话数据目录直接包含 `sessions`。尚未创建过本地对话时，请先完成一次对话。
@@ -40,11 +40,11 @@ Get-Content -LiteralPath .\SHA256SUMS.txt | Select-String '  ThreadBuoySetup\.ex
 
 # Windows x64 setup
 
-**Codex Session Rescue** is now **ThreadBuoy**. To upgrade an existing Windows beta installation, use the original Codex profile and session data directory, then choose **Install / Update**. You can upgrade in place. The commands, plugin ID and installation directory are unchanged.
+**Codex Session Rescue** is now **ThreadBuoy**. To upgrade a Windows installation of v0.2.0 or the beta, use the original Codex profile and session data directory, then choose **Install / Update**. You can upgrade in place. The commands, plugin ID and installation directory are unchanged.
 
 Use Windows 10/11 x64 with .NET Framework 4.8 and Codex CLI support for local marketplaces.
 
-**The installer is unsigned.** Download `ThreadBuoySetup.exe` and `SHA256SUMS.txt` from this repository under **Releases → v0.2.0 → Assets**. In PowerShell, run these commands in the download directory and compare the two hashes. A separate `ThreadBuoySetup.exe.sha256` is also available. A checksum only verifies file integrity. Verify the source independently. Stop if the result is missing, the hashes differ or the source is uncertain. Keep Windows protections enabled.
+**The installer is unsigned.** Download `ThreadBuoySetup.exe` and `SHA256SUMS.txt` from this repository under **Releases → v0.2.1 → Assets**. In PowerShell, run these commands in the download directory and compare the two hashes. A separate `ThreadBuoySetup.exe.sha256` is also available. A checksum only verifies file integrity. Verify the source independently. Stop if the result is missing, the hashes differ or the source is uncertain. Keep Windows protections enabled.
 
 ```powershell
 (Get-FileHash -Algorithm SHA256 -LiteralPath .\ThreadBuoySetup.exe).Hash.ToLowerInvariant()
@@ -53,7 +53,7 @@ Get-Content -LiteralPath .\SHA256SUMS.txt | Select-String '  ThreadBuoySetup\.ex
 
 ![English setup window with an example data directory](assets/windows-en.png)
 
-*The ThreadBuoy v0.2.0 installer with an example path. Your directory depends on your local settings.*
+*The ThreadBuoy v0.2.1 installer with an example path. Your directory depends on your local settings.*
 
 Close Codex and run Setup. Confirm the data directory containing `sessions`, choose **Install / Update**, then restart Codex. Open a new chat and ask “Which conversations take up the most space?”
 
